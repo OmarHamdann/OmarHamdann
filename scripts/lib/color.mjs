@@ -95,6 +95,14 @@ export function fitLightness(color, [low, high]) {
   return lightness === lab[0] ? color : formatHex(withLightness(lab, lightness));
 }
 
+/** The color `share` of the way from one color to another, in even perceptual steps. */
+export function mix(from, to, share) {
+  const [start, end] = [parseHex(from), parseHex(to)];
+  if (!start || !end) return from;
+  const [p, q] = [linearToOklab(start), linearToOklab(end)];
+  return formatHex(oklabToLinear(p.map((value, index) => value + (q[index] - value) * share)));
+}
+
 const distance = (p, q) => 100 * Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
 
 /** Everything the comparisons need, measured from the 8-bit color that will be written. */

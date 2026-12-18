@@ -61,7 +61,15 @@ export const THEMES = {
   },
 };
 
-// Every SVG shares one canvas width so the sections line up in the README.
-// 846px is the width of the profile README column on a desktop GitHub page,
-// which keeps the squares on whole pixels there.
-export const WIDTH = 846;
+// Every section is drawn twice, for two widths of the README column. All the
+// SVGs of a layout share its canvas width, so the sections line up.
+export const LAYOUTS = {
+  // 846px is the width of the profile README column on a desktop GitHub page,
+  // which keeps the squares on whole pixels there.
+  desktop: { id: 'desktop', width: 846, directory: '' },
+  // Where the column is narrow (a phone, or a tablet that gives part of its
+  // width to the profile sidebar) the desktop cards would shrink until their
+  // small type is unreadable. These are drawn for 360px instead: the same
+  // content, set taller. readme.mjs decides which screens get them.
+  phone: { id: 'phone', width: 360, directory: 'phone/' },
+};

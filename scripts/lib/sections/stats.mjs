@@ -1,19 +1,23 @@
-// stats-and-langs.svg: two panels side by side. Left, five headline counts,
-// each with a meter of stacked squares. Right, a 10 x 10 waffle of languages
-// where every square is one percent.
+// stats-and-langs.svg: two panels, side by side on a wide card and one
+// under the other on a narrow one. First, five headline counts, each with a
+// meter of stacked squares. Second, a 10 x 10 waffle of languages where
+// every square is one percent.
 //
 // On a loop: both commands are typed, the meters stack up row by row and each
 // count lands on top of its meter, the waffle fills two squares at a time
 // with every language named as its first square lights, and after the hold
 // both panels are cleared. The empty squares never leave.
 
-import { WIDTH } from '../theme.mjs';
 import { distinctColors } from '../color.mjs';
 import { HEADER_HEIGHT, esc, formatCount, header, n, panel, square, squaresPath, svgDocument, text, turn, typed } from '../svg.mjs';
 
-const PANEL_GAP = 16;
-const PANEL_WIDTH = (WIDTH - PANEL_GAP) / 2;
-const HEIGHT = 254;
+// `gap` is the space between the two panels, `inset` the space kept clear
+// inside a panel's left and right edges.
+const GEOMETRY = {
+  desktop: { columns: 2, gap: 16, inset: 20 },
+  phone: { columns: 1, gap: 12, inset: 16 },
+};
+const HEIGHT = 254; // of one panel
 
 const METER = { rows: 9, columns: 2, cell: 10, pitch: 13 };
 const WAFFLE = { cell: 12, pitch: 15, radius: 2.5 };
@@ -34,9 +38,9 @@ function meterRows(value, max) {
   return Math.max(1, Math.round((METER.rows * Math.log10(value + 1)) / Math.log10(max + 1)));
 }
 
-function statsPanel(theme, x, stats) {
+function statsPanel(theme, { x, width, inset }, stats) {
   const max = Math.max(...stats.map((stat) => stat.value), 1);
-  const slot = (PANEL_WIDTH - 32) / stats.length;
+  const slot = (width - 32) / stats.length;
   const meterWidth = METER.columns * METER.pitch - (METER.pitch - METER.cell);
   const meterTop = HEADER_HEIGHT + 46;
   const meterBottom = meterTop + METER.rows * METER.pitch - (METER.pitch - METER.cell);
@@ -75,7 +79,7 @@ function statsPanel(theme, x, stats) {
 
   const lit = litByRow.map((cells, row) => (cells.length ? `<g class="r${row}">${cells.join('')}</g>` : '')).join('');
 
-  const head = header(theme, { x, w: PANEL_WIDTH, title: 'stats', command: COMMANDS.stats, cycle: CYCLE, key: 'a' });
+  const head = header(theme, { x, w: width, title: 'stats', command: COMMANDS.stats, cycle: CYCLE, key: 'a', inset });
   const start = typed(COMMANDS.stats);
   const css =
     head.css +
@@ -104,13 +108,13 @@ function statsPanel(theme, x, stats) {
   return {
     css,
     body:
-      panel(theme, { x, w: PANEL_WIDTH, h: HEIGHT }) +
+      panel(theme, { x, w: width, h: HEIGHT }) +
       head.body +
       track +
       lit +
       labels +
       text('Meter heights use a log scale', {
-        x: x + PANEL_WIDTH / 2,
+        x: x + width / 2,
         y: HEIGHT - 14,
         size: 10.5,
         fill: theme.faint,
@@ -136,9 +140,9 @@ function touchingPairs(languages) {
   return pairs;
 }
 
-function languagesPanel(theme, x, languages, note) {
+function languagesPanel(theme, { x, width, inset }, languages, note) {
   const size = 10 * WAFFLE.pitch - (WAFFLE.pitch - WAFFLE.cell);
-  const left = x + 20;
+  const left = x + inset;
   const top = HEADER_HEIGHT + 24;
 
   // One square per percent, filled row by row in legend order, over a grid
@@ -159,7 +163,7 @@ function languagesPanel(theme, x, languages, note) {
   ).join('');
 
   const legendLeft = left + size + 28;
-  const legendRight = x + PANEL_WIDTH - 20;
+  const legendRight = x + width - inset;
   const leading = 23;
   const firstBaseline = top + size / 2 - ((languages.length - 1) * leading) / 2 + 4.5;
   const legend = languages
@@ -175,7 +179,7 @@ function languagesPanel(theme, x, languages, note) {
     })
     .join('');
 
-  const head = header(theme, { x, w: PANEL_WIDTH, title: 'languages', command: COMMANDS.languages, cycle: CYCLE, key: 'b' });
+  const head = header(theme, { x, w: width, title: 'languages', command: COMMANDS.languages, cycle: CYCLE, key: 'b', inset });
   const start = typed(COMMANDS.languages);
   const css =
     head.css +
@@ -194,16 +198,19 @@ function languagesPanel(theme, x, languages, note) {
   return {
     css,
     body:
-      panel(theme, { x, w: PANEL_WIDTH, h: HEIGHT }) +
+      panel(theme, { x, w: width, h: HEIGHT }) +
       head.body +
       grid +
       waffle +
       legend +
-      text(esc(note), { x: x + PANEL_WIDTH / 2, y: HEIGHT - 14, size: 10.5, fill: theme.faint, anchor: 'middle' }),
+      text(esc(note), { x: x + width / 2, y: HEIGHT - 14, size: 10.5, fill: theme.faint, anchor: 'middle' }),
   };
 }
 
-export function renderStatsAndLanguages(theme, { stats, languages, languageNote }) {
+export function renderStatsAndLanguages(theme, layout, { stats, languages, languageNote }) {
+  const g = GEOMETRY[layout.id];
+  const sideBySide = g.columns === 2;
+  const panelWidth = sideBySide ? (layout.width - g.gap) / 2 : layout.width;
   // "Other" has no GitHub color of its own; give it the theme's neutral swatch.
   // Then make sure neighbors in the waffle can be told apart on this canvas.
   const touching = touchingPairs(languages);
@@ -212,17 +219,19 @@ export function renderStatsAndLanguages(theme, { stats, languages, languageNote 
     { ...theme.chart, touches: (a, b) => touching.has(`${Math.min(a, b)},${Math.max(a, b)}`) },
   );
   const colored = languages.map((language, index) => ({ ...language, color: fitted[index] }));
-  const left = statsPanel(theme, 0, stats);
-  const right = languagesPanel(theme, PANEL_WIDTH + PANEL_GAP, colored, languageNote);
+  // The second panel is drawn beside the first, or as it is and moved under it.
+  const first = statsPanel(theme, { x: 0, width: panelWidth, inset: g.inset }, stats);
+  const second = languagesPanel(theme, { x: sideBySide ? panelWidth + g.gap : 0, width: panelWidth, inset: g.inset }, colored, languageNote);
+  const height = sideBySide ? HEIGHT : 2 * HEIGHT + g.gap;
 
   return svgDocument({
-    width: WIDTH,
-    height: HEIGHT,
+    width: layout.width,
+    height,
     title: 'GitHub stats and top languages',
     desc:
       `${stats.map((stat) => `${stat.label}: ${formatCount(stat.value)}`).join(', ')}. ` +
       `Languages: ${colored.map((language) => `${language.name} ${language.percent}%`).join(', ')}.`,
-    css: left.css + right.css,
-    body: left.body + right.body,
+    css: first.css + second.css,
+    body: first.body + (sideBySide ? second.body : `<g transform="translate(0 ${HEIGHT + g.gap})">${second.body}</g>`),
   });
 }

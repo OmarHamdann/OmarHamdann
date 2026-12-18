@@ -1,17 +1,23 @@
-// projects.svg: repository cards in two columns, laid out like the pinned
-// cards on a GitHub profile (name, visibility pill, description, language).
+// projects.svg: repository cards laid out like the pinned cards on a GitHub
+// profile (name, visibility pill, description, language), in two columns on
+// a wide card and one on a narrow card.
 //
 // On a loop: the command is typed, then every card is filled in turn, its
 // name first and its description and language a beat later; the list holds
 // and is cleared. The empty cards never leave.
 
-import { WIDTH } from '../theme.mjs';
 import { HEADER_HEIGHT, esc, fitText, formatCount, header, n, panel, svgDocument, text, textWidth, turn, typed, wrapText } from '../svg.mjs';
 
-const SIDE = 20;
-const GAP = 14;
-const CARD_WIDTH = (WIDTH - 2 * SIDE - GAP) / 2;
-const CARD_HEIGHT = 116;
+// `side` is the space around the cards, `gap` the space between them, and
+// `lines` how many lines a description may take: a narrow card fits fewer
+// words on a line. Cards that share a row are all as tall as `lines` allows;
+// in a single column every card is as tall as its own description.
+const GEOMETRY = {
+  desktop: { inset: 20, side: 20, gap: 14, columns: 2, lines: 2 },
+  phone: { inset: 16, side: 14, gap: 12, columns: 1, lines: 3 },
+};
+const LEADING = 18; // of the description
+const CARD_HEIGHT = 80; // without the description
 
 const COMMAND = 'gh repo list --pinned';
 const CYCLE = 18000;
@@ -29,24 +35,22 @@ const ICON_FORK =
 const octicon = (d, x, y, fill, scale = 1) =>
   `<path transform="translate(${n(x)} ${n(y)})${scale === 1 ? '' : ` scale(${scale})`}" d="${d}" fill="${fill}"/>`;
 
-function card(theme, project, x, y, index) {
+const DESCRIPTION = { size: 12.5 };
+const describe = (project, width, lines) =>
+  wrapText(project.description || 'No description yet.', { maxWidth: width - 32, size: DESCRIPTION.size, maxLines: lines });
+
+function card(theme, project, { x, y, width, height, description }, index) {
   const pillLabel = project.visibility;
   const pillWidth = Math.round(textWidth(pillLabel, 11.5, 500) + 16);
-  const nameMax = CARD_WIDTH - 40 - 8 - pillWidth - 16;
+  const nameMax = width - 40 - 8 - pillWidth - 16;
   const name = fitText(project.name, { maxWidth: nameMax, size: 14, weight: 600 });
   // textLength pins the name to this width in every font, so the pill always
   // sits the same distance after it.
   const nameWidth = Math.round(textWidth(name, 14, 600));
   const pillX = x + 40 + nameWidth + 8;
 
-  const description = wrapText(project.description || 'No description yet.', {
-    maxWidth: CARD_WIDTH - 32,
-    size: 12.5,
-    maxLines: 2,
-  });
-
   // Meta row: language, then stars and forks when there are any.
-  const baseline = y + CARD_HEIGHT - 17;
+  const baseline = y + height - 17;
   let cursor = x + 16;
   let meta = '';
   if (project.language) {
@@ -66,7 +70,7 @@ function card(theme, project, x, y, index) {
   }
 
   return (
-    `<rect x="${n(x + 0.5)}" y="${n(y + 0.5)}" width="${n(CARD_WIDTH - 1)}" height="${CARD_HEIGHT - 1}" rx="8" fill="${theme.card}" stroke="${theme.line}"/>` +
+    `<rect x="${n(x + 0.5)}" y="${n(y + 0.5)}" width="${n(width - 1)}" height="${height - 1}" rx="8" fill="${theme.card}" stroke="${theme.line}"/>` +
     `<g class="a${index}">` +
     octicon(ICON_REPO, x + 16, y + 17, theme.muted) +
     text(esc(name), { x: x + 40, y: y + 30, size: 14, weight: 600, fill: theme.accentInk, attrs: `textLength="${nameWidth}"` }) +
@@ -82,25 +86,36 @@ function card(theme, project, x, y, index) {
     '</g>' +
     `<g class="b${index}">` +
     description
-      .map((line, row) => text(esc(line), { x: x + 16, y: y + 57 + row * 18, size: 12.5, fill: theme.muted }))
+      .map((line, row) => text(esc(line), { x: x + 16, y: y + 57 + row * LEADING, size: DESCRIPTION.size, fill: theme.muted }))
       .join('') +
     meta +
     '</g>'
   );
 }
 
-export function renderProjects(theme, { projects }) {
-  const rows = Math.max(1, Math.ceil(projects.length / 2));
-  const top = HEADER_HEIGHT + SIDE;
-  const height = top + rows * CARD_HEIGHT + (rows - 1) * GAP + SIDE;
+export function renderProjects(theme, layout, { projects }) {
+  const g = GEOMETRY[layout.id];
+  const width = layout.width;
+  const cardWidth = (width - 2 * g.side - (g.columns - 1) * g.gap) / g.columns;
+  const top = HEADER_HEIGHT + g.side;
 
-  const cards = projects
-    .map((project, index) =>
-      card(theme, project, SIDE + (index % 2) * (CARD_WIDTH + GAP), top + Math.floor(index / 2) * (CARD_HEIGHT + GAP), index),
-    )
-    .join('');
+  // Place the cards row by row; the next row starts under the tallest card.
+  const boxes = [];
+  let y = top;
+  for (let first = 0; first < projects.length; first += g.columns) {
+    const row = projects.slice(first, first + g.columns).map((project) => describe(project, cardWidth, g.lines));
+    const lines = g.columns === 1 ? row[0].length : g.lines;
+    const rowHeight = CARD_HEIGHT + lines * LEADING;
+    row.forEach((description, column) =>
+      boxes.push({ x: g.side + column * (cardWidth + g.gap), y, width: cardWidth, height: rowHeight, description }),
+    );
+    y += rowHeight + g.gap;
+  }
+  const height = (boxes.length ? y - g.gap : top + CARD_HEIGHT + g.lines * LEADING) + g.side;
 
-  const head = header(theme, { w: WIDTH, title: 'projects', command: COMMAND, cycle: CYCLE });
+  const cards = projects.map((project, index) => card(theme, project, boxes[index], index)).join('');
+
+  const head = header(theme, { w: width, title: 'projects', command: COMMAND, cycle: CYCLE, inset: g.inset });
   const start = typed(COMMAND);
   const rise = { off: 'opacity:0;transform:translateY(5px)', on: 'opacity:1;transform:none' };
   const css =
@@ -116,10 +131,10 @@ export function renderProjects(theme, { projects }) {
       })
       .join('');
 
-  const body = panel(theme, { w: WIDTH, h: height }) + head.body + cards;
+  const body = panel(theme, { w: width, h: height }) + head.body + cards;
 
   return svgDocument({
-    width: WIDTH,
+    width,
     height,
     title: 'Projects',
     desc: projects

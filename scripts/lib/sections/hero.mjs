@@ -1,40 +1,67 @@
-// hero.svg: one continuous board of small tiles. The avatar mosaic lights the
-// left of the board, drawn several times finer than the board so the picture
-// keeps its detail; the name is spelled in board tiles on the right, and a
-// status line under the board carries the role, focus and location.
+// hero.svg: one continuous board of small tiles. The avatar mosaic is drawn
+// several times finer than the board so the picture keeps its detail, and
+// the name is spelled in board tiles: beside the portrait on a wide card,
+// under it on a narrow one. A status line below the board carries the role,
+// the focus and the location.
 //
 // The board replays on a loop: the portrait scatters in, a field of noise
 // over the name resolves into the letters from left to right, the picture
-// holds, and the board is swept clean for the next run.
+// holds, and the board is swept clean for the next run. The focus has a loop
+// of its own: it types itself, holds and is erased, and then each tagline
+// takes its turn.
 
-import { WIDTH } from '../theme.mjs';
-import { esc, n, panel, prng, share, squaresPath, svgDocument, text, textWidth, turn } from '../svg.mjs';
+import {
+  MONO_ADVANCE,
+  STATES,
+  esc,
+  n,
+  panel,
+  prng,
+  share,
+  square,
+  squaresPath,
+  svgDocument,
+  text,
+  textWidth,
+  turn,
+  typedLoop,
+} from '../svg.mjs';
 import { GLYPH_HEIGHT, drawIcon, iconExtent, pixelText, pixelTextWidth } from '../glyphs.mjs';
 
-const PAD = 24;
 const PITCH = 7; // distance between tile origins
 const TILE = 5.8;
 const RADIUS = 1.3;
 const GAP = PITCH - TILE;
-const COLS = Math.floor((WIDTH - 2 * PAD + GAP) / PITCH);
-const HERO_ROWS = 34;
 
-// The portrait fills a HERO_ROWS x HERO_ROWS block of the board, and every
-// board tile in it holds SPLIT x SPLIT small tiles: that is what lets an eye
-// or a wood grain survive at this size. The small tiles are 2px squares with
-// the board's corner proportions; a block of them is slightly wider than the
-// board tile underneath, and FINE.shift centers it there.
+// The portrait covers a square of PORTRAIT_ROWS x PORTRAIT_ROWS board tiles,
+// and every board tile in it holds SPLIT x SPLIT small tiles: that is what
+// lets an eye or a wood grain survive at this size. The small tiles are 2px
+// squares with the board's corner proportions; a block of them is slightly
+// wider than the board tile underneath, and FINE.shift centers it there.
+const PORTRAIT_ROWS = 34;
 const SPLIT = 3;
-export const PORTRAIT_SIZE = HERO_ROWS * SPLIT; // small tiles per side of the avatar mosaic
+export const PORTRAIT_SIZE = PORTRAIT_ROWS * SPLIT; // small tiles per side of the avatar mosaic
 const FINE = { pitch: PITCH / SPLIT, tile: 2, radius: 0.5 };
 FINE.shift = (TILE - ((SPLIT - 1) * FINE.pitch + FINE.tile)) / 2;
 // Small-tile positions snap to a tenth of a pixel, which keeps the path data
 // short without a visible change in spacing.
 const snapFine = (value) => Math.round(value * 10) / 10;
 
-const PORTRAIT_COL = 2;
-const NAME_MARGIN = 3; // empty columns right of the name
+const NAME_MARGIN = 3; // empty columns beside the name
 const LINE_GAP = 2; // empty rows between the lines of the name
+
+// How the card is composed in each layout.
+const GEOMETRY = {
+  // The portrait fills the board's height on the left and the name is set
+  // large on the right. Role, focus and location share one line.
+  desktop: { pad: 24, stacked: false, portraitCol: 2 },
+  // The name goes under the portrait, with `around` empty rows above and
+  // below it, and the focus goes under the role.
+  phone: { pad: 12, stacked: true, around: 2 },
+};
+
+const ROLE = { size: 14, weight: 600 };
+const LINE = { size: 12.5, leading: 17, marker: 6 }; // the focus line, in monospace
 
 // The loop, in ms from its start. Moments snap to STEP so that tiles can
 // share paths and keyframes.
@@ -51,6 +78,51 @@ function nameLines(name) {
   return words.length > 2 ? [words[0], words.slice(1).join(' ')] : words;
 }
 
+/** Where the portrait and the name go on the board, in tiles. `side` is the portrait's size. */
+function compose(layout, lines, side) {
+  const { pad, stacked, portraitCol, around } = GEOMETRY[layout.id];
+  const cols = Math.floor((layout.width - 2 * pad + GAP) / PITCH);
+  const widest = Math.max(...lines.map(pixelTextWidth));
+  const nameRows = (scale) => lines.length * GLYPH_HEIGHT * scale + (lines.length - 1) * LINE_GAP;
+  if (stacked) {
+    const scale = widest * 2 <= cols - 2 * NAME_MARGIN ? 2 : 1;
+    return {
+      cols,
+      rows: side + around + nameRows(scale) + around,
+      portrait: { col: Math.floor((cols - side) / 2), row: 0 },
+      // Centered. A half tile left over goes to the left margin, which lines
+      // a name as wide as the portrait up with it.
+      name: { col: Math.max(0, Math.round((cols - widest * scale) / 2)), row: side + around, scale },
+    };
+  }
+  const scale = widest * 2 <= cols - (portraitCol + PORTRAIT_ROWS + 3) - NAME_MARGIN ? 2 : 1;
+  return {
+    cols,
+    rows: PORTRAIT_ROWS,
+    portrait: { col: portraitCol, row: Math.floor((PORTRAIT_ROWS - side) / 2) },
+    name: { col: cols - NAME_MARGIN - widest * scale, row: Math.floor((PORTRAIT_ROWS - nameRows(scale)) / 2), scale },
+  };
+}
+
+/**
+ * Wraps monospace text into lines of at most `room` keys. A connector is
+ * never left at the end of a line: it starts the next one.
+ */
+function wrapKeys(line, room) {
+  const lines = [];
+  let current = [];
+  for (const word of line.trim().split(/\s+/)) {
+    if (current.length && [...current, word].join(' ').length > room) {
+      const carried = current.length > 1 && /^(&|\+|\/|and|or)$/i.test(current.at(-1)) ? [current.pop()] : [];
+      lines.push(current.join(' '));
+      current = carried;
+    }
+    current.push(word);
+  }
+  if (current.length) lines.push(current.join(' '));
+  return lines;
+}
+
 /** A soft halo behind lit tiles; the blur scales with the size of the tiles. */
 function glowFilter(id, blur) {
   return (
@@ -61,7 +133,10 @@ function glowFilter(id, blur) {
   );
 }
 
-export function renderHero(theme, { name, role, focus, location, mosaic }) {
+export function renderHero(theme, layout, { name, role, focus, taglines = [], location, mosaic }) {
+  const { pad, stacked } = GEOMETRY[layout.id];
+  const lines = nameLines(name);
+  const board = compose(layout, lines, mosaic.size / SPLIT);
   const random = prng(0x5eed);
   const step = (ms) => Math.round(ms / STEP); // a moment as a whole number of steps
   const lit = new Map(); // "col,row" -> { col, row, level, at }
@@ -73,7 +148,6 @@ export function renderHero(theme, { name, role, focus, location, mosaic }) {
   // ahead of its edges. It has its own random stream so a new avatar leaves
   // the rest of the board alone.
   const sparkle = prng(0xa7a7);
-  const portraitRow = Math.floor((HERO_ROWS - mosaic.size / SPLIT) / 2);
   const center = (mosaic.size - 1) / 2;
   const portrait = new Map(); // "level|at" -> { level, at, cells }
   const underPortrait = new Set(); // board tiles the portrait covers
@@ -87,24 +161,19 @@ export function renderHero(theme, { name, role, focus, location, mosaic }) {
       const key = `${level}|${at}`;
       if (!portrait.has(key)) portrait.set(key, { level, at, cells: [] });
       portrait.get(key).cells.push([
-        snapFine(PORTRAIT_COL * PITCH + FINE.shift + x * FINE.pitch),
-        snapFine(portraitRow * PITCH + FINE.shift + y * FINE.pitch),
+        snapFine(board.portrait.col * PITCH + FINE.shift + x * FINE.pitch),
+        snapFine(board.portrait.row * PITCH + FINE.shift + y * FINE.pitch),
       ]);
-      underPortrait.add(`${PORTRAIT_COL + Math.floor(x / SPLIT)},${portraitRow + Math.floor(y / SPLIT)}`);
+      underPortrait.add(`${board.portrait.col + Math.floor(x / SPLIT)},${board.portrait.row + Math.floor(y / SPLIT)}`);
     }
   }
 
   // Name: each font pixel becomes a scale x scale block of tiles, resolved
   // from left to right. Mostly the two brightest levels, with a few dimmer
   // tiles so the letters read as mosaic rather than flat fill.
-  const lines = nameLines(name);
-  const widest = Math.max(...lines.map(pixelTextWidth));
-  const available = COLS - (PORTRAIT_COL + HERO_ROWS + 3) - NAME_MARGIN;
-  const scale = widest * 2 <= available ? 2 : 1;
-  const nameCols = widest * scale;
+  const { scale, col: nameCol, row: nameRow } = board.name;
+  const nameCols = Math.max(...lines.map(pixelTextWidth)) * scale;
   const nameRows = lines.length * GLYPH_HEIGHT * scale + (lines.length - 1) * LINE_GAP;
-  const nameCol = COLS - NAME_MARGIN - nameCols;
-  const nameRow = Math.floor((HERO_ROWS - nameRows) / 2);
   lines.forEach((line, lineIndex) => {
     const top = nameRow + lineIndex * (GLYPH_HEIGHT * scale + LINE_GAP);
     for (const [px, py] of pixelText(line)) {
@@ -125,8 +194,8 @@ export function renderHero(theme, { name, role, focus, location, mosaic }) {
   // only while the board builds; at rest it is not there.
   const fuzz = prng(0x9015e);
   const noise = new Map(); // column moment -> Map("level|wave" -> cells)
-  for (let row = Math.max(0, nameRow - 1); row <= Math.min(HERO_ROWS - 1, nameRow + nameRows); row++) {
-    for (let col = nameCol - 1; col <= Math.min(COLS - 1, nameCol + nameCols); col++) {
+  for (let row = Math.max(0, nameRow - 1); row <= Math.min(board.rows - 1, nameRow + nameRows); row++) {
+    for (let col = nameCol - 1; col <= Math.min(board.cols - 1, nameCol + nameCols); col++) {
       const [keep, tone, wave] = [fuzz(), fuzz(), fuzz()];
       if (keep >= NOISE.density) continue;
       const level = tone < 0.5 ? 1 : tone < 0.86 ? 2 : 3;
@@ -141,8 +210,8 @@ export function renderHero(theme, { name, role, focus, location, mosaic }) {
   // Ambient tiles: a sparse scatter of the dimmest level in the empty parts of
   // the board, kept two tiles clear of anything lit. A few of them twinkle.
   const ambient = [];
-  for (let row = 0; row < HERO_ROWS; row++) {
-    for (let col = 0; col < COLS; col++) {
+  for (let row = 0; row < board.rows; row++) {
+    for (let col = 0; col < board.cols; col++) {
       if (random() >= 0.014) continue;
       let clear = true;
       for (let dy = -2; dy <= 2 && clear; dy++) {
@@ -193,16 +262,15 @@ export function renderHero(theme, { name, role, focus, location, mosaic }) {
     )
     .join('');
 
-  const boardWidth = COLS * PITCH - GAP;
-  const boardHeight = HERO_ROWS * PITCH - GAP;
-  const ruleY = Math.round(PAD + boardHeight + 14) + 0.5;
-  const baseline = ruleY + 27;
-  const height = Math.round(baseline + 19);
+  const boardWidth = board.cols * PITCH - GAP;
+  const boardHeight = board.rows * PITCH - GAP;
+  const ruleY = Math.round(pad + boardHeight + (stacked ? 12 : 14)) + 0.5;
+  const baseline = ruleY + (stacked ? 26 : 27); // of the role and the location
 
-  // Location badge, right aligned on the status line.
+  // Location badge, right aligned on the role's line.
   const pin = iconExtent('pin', 2, 1.7);
   const badgeWidth = Math.round(12 + pin.width + 7 + textWidth(location, 12, 500) + 13);
-  const badgeX = WIDTH - PAD - badgeWidth;
+  const badgeX = layout.width - pad - badgeWidth;
   const badge =
     `<rect x="${n(badgeX + 0.5)}" y="${n(baseline - 16.5)}" width="${badgeWidth - 1}" height="24" rx="12" fill="${theme.card}" stroke="${theme.line}"/>` +
     drawIcon('pin', {
@@ -221,16 +289,51 @@ export function renderHero(theme, { name, role, focus, location, mosaic }) {
       fill: theme.ink,
     });
 
-  const statusLine = text(
-    `<tspan font-size="14" font-weight="600" fill="${theme.ink}">${esc(role)}</tspan>` +
-      `<tspan dx="11" dy="-1" font-size="8" fill="${theme.accent}">■</tspan>` +
-      `<tspan dx="11" dy="1" font-size="13" fill="${theme.muted}">${esc(focus)}</tspan>`,
-    { x: PAD, y: baseline, size: 13, fill: theme.muted },
-  );
+  // The role is pinned to the width the layout assumes, so the focus line
+  // starts at a known place whichever font the reader has.
+  const roleWidth = Math.round(textWidth(role, ROLE.size, ROLE.weight));
+  const roleText = text(esc(role), { x: pad, y: baseline, ...ROLE, fill: theme.ink, attrs: `textLength="${roleWidth}"` });
+
+  // The focus line: after the role where there is room beside it, under it
+  // on a narrow card. At rest it is the whole focus, wrapped to fit. In
+  // motion one line is typed and erased in its place, entry after entry: the
+  // focus itself when it fits on one line, then the taglines.
+  const advance = LINE.size * MONO_ADVANCE;
+  const lineLeft = stacked ? pad : pad + roleWidth + 11;
+  const lineRight = stacked ? layout.width - pad : badgeX - 12;
+  const textLeft = lineLeft + LINE.marker + 9;
+  const room = Math.floor((lineRight - textLeft) / advance) - 1; // one cell stays free for the cursor
+  const rest = wrapKeys(focus, room);
+  const firstBaseline = stacked ? baseline + 25 : baseline;
+  const typedBaseline = firstBaseline + ((rest.length - 1) * LINE.leading) / 2;
+  const marker = (at) => square(lineLeft, at - 7.5, LINE.marker, theme.accent, { rx: 1.2 });
+  const entries = [...(rest.length === 1 ? [focus] : []), ...taglines].filter((entry) => entry.length <= room);
+  const loop =
+    taglines.length && entries.length > 1
+      ? typedLoop(theme, { x: textLeft, y: typedBaseline, size: LINE.size, entries, fill: theme.muted })
+      : null;
+  const restMarkup =
+    marker(firstBaseline) +
+    rest
+      .map((line, index) =>
+        text(esc(line), {
+          x: textLeft,
+          y: firstBaseline + index * LINE.leading,
+          size: LINE.size,
+          fill: theme.muted,
+          mono: true,
+          attrs: `textLength="${n(line.length * advance)}"`,
+        }),
+      )
+      .join('');
+  const focusLine = loop
+    ? `<g class="still">${restMarkup}</g><g class="moving" opacity="0">${marker(typedBaseline)}${loop.body}</g>`
+    : restMarkup;
+  const height = Math.round(firstBaseline + (rest.length - 1) * LINE.leading + (stacked ? 16 : 19));
 
   // One rule per moment. Tiles leave in the order they came, only faster.
   const moments = (tileGroups) => [...new Set([...tileGroups.values()].map((group) => group.at))].sort((a, b) => a - b);
-  const loop = (duration) => `${duration}ms linear infinite`;
+  const forever = (duration) => `${duration}ms linear infinite`;
   const css =
     moments(portrait)
       .map((at) =>
@@ -259,17 +362,18 @@ export function renderHero(theme, { name, role, focus, location, mosaic }) {
       .sort((a, b) => a - b)
       .map((reached) => {
         const gone = NAME.from + reached * STEP;
-        return `.z${reached}{animation:z${reached} ${loop(CYCLE)}}@keyframes z${reached}{0%,${share(gone, CYCLE)}{opacity:1}${share(gone + 160, CYCLE)},to{opacity:0}}`;
+        return `.z${reached}{animation:z${reached} ${forever(CYCLE)}}@keyframes z${reached}{0%,${share(gone, CYCLE)}{opacity:1}${share(gone + 160, CYCLE)},to{opacity:0}}`;
       })
       .join('') +
     ['za', 'zb']
       .map(
         (name, wave) =>
-          `.${name}{animation:${name} ${loop(CYCLE)}}@keyframes ${name}{0%,${share(NOISE.at[wave], CYCLE)}{opacity:0}${share(NOISE.at[wave] + NOISE.fade, CYCLE)},to{opacity:1}}`,
+          `.${name}{animation:${name} ${forever(CYCLE)}}@keyframes ${name}{0%,${share(NOISE.at[wave], CYCLE)}{opacity:0}${share(NOISE.at[wave] + NOISE.fade, CYCLE)},to{opacity:1}}`,
       )
       .join('') +
     '.tw{animation:tw 5s ease-in-out infinite}' +
-    '@keyframes tw{0%,100%{opacity:.1}50%{opacity:.95}}';
+    '@keyframes tw{0%,100%{opacity:.1}50%{opacity:.95}}' +
+    (loop ? STATES + loop.css : '');
 
   const defs =
     `<pattern id="grid" width="${PITCH}" height="${PITCH}" patternUnits="userSpaceOnUse">` +
@@ -277,8 +381,8 @@ export function renderHero(theme, { name, role, focus, location, mosaic }) {
     (theme.glow ? glowFilter('glow', 2.6) + glowFilter('glow-fine', 0.9) : '');
 
   const body =
-    panel(theme, { w: WIDTH, h: height }) +
-    `<g transform="translate(${PAD} ${PAD})">` +
+    panel(theme, { w: layout.width, h: height }) +
+    `<g transform="translate(${pad} ${pad})">` +
     `<rect width="${n(boardWidth)}" height="${n(boardHeight)}" fill="url(#grid)"/>` +
     `<g stroke-width="${n(2 * RADIUS)}" stroke-linejoin="round">` +
     (still.length
@@ -294,15 +398,16 @@ export function renderHero(theme, { name, role, focus, location, mosaic }) {
       )
       .join('') +
     '</g>' +
-    `<line x1="${PAD}" y1="${ruleY}" x2="${WIDTH - PAD}" y2="${ruleY}" stroke="${theme.rule}"/>` +
-    statusLine +
+    `<line x1="${pad}" y1="${ruleY}" x2="${layout.width - pad}" y2="${ruleY}" stroke="${theme.rule}"/>` +
+    roleText +
+    focusLine +
     badge;
 
   return svgDocument({
-    width: WIDTH,
+    width: layout.width,
     height,
     title: `${name}: ${role}`,
-    desc: `A pixel mosaic portrait beside the name ${name} spelled in contribution squares. ${role}. ${focus}. Based in ${location}.`,
+    desc: `A pixel mosaic portrait ${stacked ? 'above' : 'beside'} the name ${name} spelled in contribution squares. ${role}. ${focus}. Based in ${location}.`,
     css,
     defs,
     body,

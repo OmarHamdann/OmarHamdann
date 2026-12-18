@@ -8,6 +8,9 @@ export default {
   location: 'Amman, Jordan',
   role: 'Full Stack & AI Engineer',
   focus: 'Agentic AI, RAG, Knowledge Graphs & Scalable Web Systems',
+  // hero.svg: the line under the name types these in turn, after the focus
+  // itself where it fits on one line. An empty list keeps the line still.
+  taglines: ['Agentic AI systems', 'RAG pipelines', 'Knowledge graphs', 'Scalable web systems'],
 
   // about.svg: newest first, like `git log`. Kept company-agnostic on purpose:
   // roles and scope only, no employer or client names.
@@ -118,6 +121,12 @@ export default {
   //   sizeWeight 1, countWeight 0  ranks purely by bytes of code
   //   sizeWeight 0.5, countWeight 0.5  balances bytes with how many repositories use the language
   languages: { top: 5, sizeWeight: 0.5, countWeight: 0.5, exclude: [] },
+
+  // activity.svg: your newest commit in each of your public repositories,
+  // the `limit` most recent. Forks, private repositories and this profile
+  // repository are never shown; `exclude` names others to leave out. The
+  // messages are shown as they were written.
+  activity: { limit: 5, exclude: [] },
 
   // projects.svg: up to `limit` cards. Featured projects are shown in order;
   // up to `maxPinned` slots go to repositories pinned on the GitHub profile.

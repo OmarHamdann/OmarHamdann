@@ -3,49 +3,73 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/dark/hero.svg">
-    <source media="(prefers-color-scheme: light)" srcset="assets/light/hero.svg">
+    <source media="(prefers-color-scheme: dark) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: dark) and (min-width: 921px)" srcset="assets/dark/hero.svg">
+    <source media="(prefers-color-scheme: light) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: light) and (min-width: 921px)" srcset="assets/light/hero.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/dark/phone/hero.svg">
+    <source media="(prefers-color-scheme: light)" srcset="assets/light/phone/hero.svg">
     <img src="assets/dark/hero.svg" width="100%" alt="Omar Hamdan: Full Stack &amp; AI Engineer. Agentic AI, RAG, Knowledge Graphs &amp; Scalable Web Systems. Amman, Jordan.">
   </picture>
 </p>
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/dark/about.svg">
-    <source media="(prefers-color-scheme: light)" srcset="assets/light/about.svg">
+    <source media="(prefers-color-scheme: dark) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: dark) and (min-width: 921px)" srcset="assets/dark/about.svg">
+    <source media="(prefers-color-scheme: light) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: light) and (min-width: 921px)" srcset="assets/light/about.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/dark/phone/about.svg">
+    <source media="(prefers-color-scheme: light)" srcset="assets/light/phone/about.svg">
     <img src="assets/dark/about.svg" width="100%" alt="About, as a commit log, newest first: Full Stack &amp; AI Engineer; Senior Frontend &amp; Systems Engineer; Frontend Team Lead &amp; Core Architect; B.Sc. in Computer Science &amp; Certifications.">
   </picture>
 </p>
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/dark/stack.svg">
-    <source media="(prefers-color-scheme: light)" srcset="assets/light/stack.svg">
+    <source media="(prefers-color-scheme: dark) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: dark) and (min-width: 921px)" srcset="assets/dark/stack.svg">
+    <source media="(prefers-color-scheme: light) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: light) and (min-width: 921px)" srcset="assets/light/stack.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/dark/phone/stack.svg">
+    <source media="(prefers-color-scheme: light)" srcset="assets/light/phone/stack.svg">
     <img src="assets/dark/stack.svg" width="100%" alt="Stack. AI &amp; Data: Agentic AI, RAG Pipelines, LLMs, Neo4j / Graph DB, Vector DBs &amp; Embeddings, MCP &amp; Tool Use, Python, OpenCV. Full Stack &amp; Cloud: TypeScript, JavaScript, React, Next.js, Node.js, NestJS, Express, Bun, GraphQL, Socket.io, Redux, React Query, React Router, Tailwind CSS, Sass, Bootstrap, HTML, CSS, D3.js, Vite, PostgreSQL, MySQL, MongoDB, Redis, SQL Server, C#, ASP.NET Core, Java, ColdFusion, Passport, Flutter, Dart, jQuery, Pug, Figma, Adobe XD, Docker, GitHub Actions, Git, GitHub, Linux, Ubuntu, Bash, Postman, Heroku, VS Code, ESLint, Prettier, Mocha, Chai.">
   </picture>
 </p>
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/dark/stats-and-langs.svg">
-    <source media="(prefers-color-scheme: light)" srcset="assets/light/stats-and-langs.svg">
-    <img src="assets/dark/stats-and-langs.svg" width="100%" alt="GitHub stats: 4,441 commits, 451 pull requests, 1 issue, 24 stars, 36 public repos. Top languages: JavaScript 37%, TypeScript 18%, HTML 15%, Swift 10%, CSS 8%, Other 12%.">
+    <source media="(prefers-color-scheme: dark) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: dark) and (min-width: 921px)" srcset="assets/dark/stats-and-langs.svg">
+    <source media="(prefers-color-scheme: light) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: light) and (min-width: 921px)" srcset="assets/light/stats-and-langs.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/dark/phone/stats-and-langs.svg">
+    <source media="(prefers-color-scheme: light)" srcset="assets/light/phone/stats-and-langs.svg">
+    <img src="assets/dark/stats-and-langs.svg" width="100%" alt="GitHub stats: 4,443 commits, 451 pull requests, 1 issue, 24 stars, 36 public repos. Top languages: JavaScript 36%, TypeScript 19%, HTML 14%, Swift 10%, CSS 9%, Other 12%.">
   </picture>
 </p>
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/dark/streak.svg">
-    <source media="(prefers-color-scheme: light)" srcset="assets/light/streak.svg">
-    <img src="assets/dark/streak.svg" width="100%" alt="2,167 contributions in the last year, 4,615 in total. Current streak: 13 days. Longest streak: 191 days.">
+    <source media="(prefers-color-scheme: dark) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: dark) and (min-width: 921px)" srcset="assets/dark/streak.svg">
+    <source media="(prefers-color-scheme: light) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: light) and (min-width: 921px)" srcset="assets/light/streak.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/dark/phone/streak.svg">
+    <source media="(prefers-color-scheme: light)" srcset="assets/light/phone/streak.svg">
+    <img src="assets/dark/streak.svg" width="100%" alt="2,169 contributions in the last year, 4,617 in total. Current streak: 13 days. Longest streak: 191 days.">
   </picture>
 </p>
 
 <p align="center">
   <a href="https://github.com/OmarHamdann?tab=repositories">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="assets/dark/projects.svg">
-      <source media="(prefers-color-scheme: light)" srcset="assets/light/projects.svg">
+      <source media="(prefers-color-scheme: dark) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: dark) and (min-width: 921px)" srcset="assets/dark/activity.svg">
+      <source media="(prefers-color-scheme: light) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: light) and (min-width: 921px)" srcset="assets/light/activity.svg">
+      <source media="(prefers-color-scheme: dark)" srcset="assets/dark/phone/activity.svg">
+      <source media="(prefers-color-scheme: light)" srcset="assets/light/phone/activity.svg">
+      <img src="assets/dark/activity.svg" width="100%" alt="Latest public commits, newest first: Snow-on-window: Shorter README: the detail moves to docs/ and CHANGELOG.md; mouse_jiggler: update README, and implement new jiggler logic with tests; om-fs-pokedex: Update health-check.yml; full-stack-open-blogapp: Document the CI/CD pipeline; rate-repository-app: Add deep link for opening the app directly in Expo Go.">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/OmarHamdann?tab=repositories">
+    <picture>
+      <source media="(prefers-color-scheme: dark) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: dark) and (min-width: 921px)" srcset="assets/dark/projects.svg">
+      <source media="(prefers-color-scheme: light) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: light) and (min-width: 921px)" srcset="assets/light/projects.svg">
+      <source media="(prefers-color-scheme: dark)" srcset="assets/dark/phone/projects.svg">
+      <source media="(prefers-color-scheme: light)" srcset="assets/light/phone/projects.svg">
       <img src="assets/dark/projects.svg" width="100%" alt="Projects: VanishCam, mouse_jiggler, GraphQL-NestJS, figma-json-to-i18n-json.">
     </picture>
   </a>
@@ -57,12 +81,14 @@
   </a>
 </p>
 
-<p align="center"><a href="https://omarhamdanportfolio.netlify.app/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/dark/link-portfolio.svg"><source media="(prefers-color-scheme: light)" srcset="assets/light/link-portfolio.svg"><img src="assets/dark/link-portfolio.svg" width="16.66%" alt="Portfolio"></picture></a><a href="https://linkedin.com/in/omarhaamdan"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/dark/link-linkedin.svg"><source media="(prefers-color-scheme: light)" srcset="assets/light/link-linkedin.svg"><img src="assets/dark/link-linkedin.svg" width="16.66%" alt="LinkedIn"></picture></a><a href="mailto:omar.haamdan@gmail.com"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/dark/link-email.svg"><source media="(prefers-color-scheme: light)" srcset="assets/light/link-email.svg"><img src="assets/dark/link-email.svg" width="16.66%" alt="Email"></picture></a><a href="https://codepen.io/omar-labib"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/dark/link-codepen.svg"><source media="(prefers-color-scheme: light)" srcset="assets/light/link-codepen.svg"><img src="assets/dark/link-codepen.svg" width="16.66%" alt="CodePen"></picture></a><a href="https://www.codewars.com/users/OmarHaamdan"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/dark/link-codewars.svg"><source media="(prefers-color-scheme: light)" srcset="assets/light/link-codewars.svg"><img src="assets/dark/link-codewars.svg" width="16.66%" alt="Codewars"></picture></a><a href="https://www.hackerrank.com/omarlabibhamdan"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/dark/link-hackerrank.svg"><source media="(prefers-color-scheme: light)" srcset="assets/light/link-hackerrank.svg"><img src="assets/dark/link-hackerrank.svg" width="16.66%" alt="HackerRank"></picture></a></p>
+<p align="center"><a href="https://omarhamdanportfolio.netlify.app/"><picture><source media="(prefers-color-scheme: dark) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: dark) and (min-width: 921px)" srcset="assets/dark/link-portfolio.svg" width="16.66%"><source media="(prefers-color-scheme: light) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: light) and (min-width: 921px)" srcset="assets/light/link-portfolio.svg" width="16.66%"><source media="(prefers-color-scheme: dark)" srcset="assets/dark/phone/link-portfolio.svg" width="33.33%"><source media="(prefers-color-scheme: light)" srcset="assets/light/phone/link-portfolio.svg" width="33.33%"><img src="assets/dark/link-portfolio.svg" width="16.66%" alt="Portfolio"></picture></a><a href="https://linkedin.com/in/omarhaamdan"><picture><source media="(prefers-color-scheme: dark) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: dark) and (min-width: 921px)" srcset="assets/dark/link-linkedin.svg" width="16.66%"><source media="(prefers-color-scheme: light) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: light) and (min-width: 921px)" srcset="assets/light/link-linkedin.svg" width="16.66%"><source media="(prefers-color-scheme: dark)" srcset="assets/dark/phone/link-linkedin.svg" width="33.33%"><source media="(prefers-color-scheme: light)" srcset="assets/light/phone/link-linkedin.svg" width="33.33%"><img src="assets/dark/link-linkedin.svg" width="16.66%" alt="LinkedIn"></picture></a><a href="mailto:omar.haamdan@gmail.com"><picture><source media="(prefers-color-scheme: dark) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: dark) and (min-width: 921px)" srcset="assets/dark/link-email.svg" width="16.66%"><source media="(prefers-color-scheme: light) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: light) and (min-width: 921px)" srcset="assets/light/link-email.svg" width="16.66%"><source media="(prefers-color-scheme: dark)" srcset="assets/dark/phone/link-email.svg" width="33.33%"><source media="(prefers-color-scheme: light)" srcset="assets/light/phone/link-email.svg" width="33.33%"><img src="assets/dark/link-email.svg" width="16.66%" alt="Email"></picture></a><a href="https://codepen.io/omar-labib"><picture><source media="(prefers-color-scheme: dark) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: dark) and (min-width: 921px)" srcset="assets/dark/link-codepen.svg" width="16.66%"><source media="(prefers-color-scheme: light) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: light) and (min-width: 921px)" srcset="assets/light/link-codepen.svg" width="16.66%"><source media="(prefers-color-scheme: dark)" srcset="assets/dark/phone/link-codepen.svg" width="33.33%"><source media="(prefers-color-scheme: light)" srcset="assets/light/phone/link-codepen.svg" width="33.33%"><img src="assets/dark/link-codepen.svg" width="16.66%" alt="CodePen"></picture></a><a href="https://www.codewars.com/users/OmarHaamdan"><picture><source media="(prefers-color-scheme: dark) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: dark) and (min-width: 921px)" srcset="assets/dark/link-codewars.svg" width="16.66%"><source media="(prefers-color-scheme: light) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: light) and (min-width: 921px)" srcset="assets/light/link-codewars.svg" width="16.66%"><source media="(prefers-color-scheme: dark)" srcset="assets/dark/phone/link-codewars.svg" width="33.33%"><source media="(prefers-color-scheme: light)" srcset="assets/light/phone/link-codewars.svg" width="33.33%"><img src="assets/dark/link-codewars.svg" width="16.66%" alt="Codewars"></picture></a><a href="https://www.hackerrank.com/omarlabibhamdan"><picture><source media="(prefers-color-scheme: dark) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: dark) and (min-width: 921px)" srcset="assets/dark/link-hackerrank.svg" width="16.66%"><source media="(prefers-color-scheme: light) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: light) and (min-width: 921px)" srcset="assets/light/link-hackerrank.svg" width="16.66%"><source media="(prefers-color-scheme: dark)" srcset="assets/dark/phone/link-hackerrank.svg" width="33.33%"><source media="(prefers-color-scheme: light)" srcset="assets/light/phone/link-hackerrank.svg" width="33.33%"><img src="assets/dark/link-hackerrank.svg" width="16.66%" alt="HackerRank"></picture></a></p>
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/dark/footer.svg">
-    <source media="(prefers-color-scheme: light)" srcset="assets/light/footer.svg">
+    <source media="(prefers-color-scheme: dark) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: dark) and (min-width: 921px)" srcset="assets/dark/footer.svg">
+    <source media="(prefers-color-scheme: light) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: light) and (min-width: 921px)" srcset="assets/light/footer.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/dark/phone/footer.svg">
+    <source media="(prefers-color-scheme: light)" srcset="assets/light/phone/footer.svg">
     <img src="assets/dark/footer.svg" width="100%" alt="Terminal: $ git push origin main. Writing objects: 100%, done. Everything up-to-date.">
   </picture>
 </p>

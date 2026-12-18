@@ -9,7 +9,7 @@ export const MONO =
   "ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace";
 
 // Average advance of the monospace stacks above, in em.
-const MONO_ADVANCE = 0.602;
+export const MONO_ADVANCE = 0.602;
 
 // Escapes text for SVG and HTML. Long dashes are also replaced with a plain
 // hyphen here, so text that arrives from GitHub (repository descriptions) can
@@ -202,16 +202,17 @@ export const HEADER_HEIGHT = 40;
  * With a `cycle`, the command is typed at the start of every cycle: a
  * canvas-colored curtain uncovers it one key at a time, led by a cursor
  * block, and the pill takes the turn described by `outputTurn`. `key` keeps
- * the class names apart when one SVG holds two headers. Returns the markup
- * and the CSS that animates it.
+ * the class names apart when one SVG holds two headers. `inset` is the space
+ * kept clear at both ends of the strip. Returns the markup and the CSS that
+ * animates it.
  */
-export function header(theme, { x = 0, y = 0, w, title, command, output, cycle = 0, outputTurn = null, key = '' }) {
+export function header(theme, { x = 0, y = 0, w, title, command, output, cycle = 0, outputTurn = null, key = '', inset = 20 }) {
   const parts = [
-    square(x + 20, y + 15, 10, theme.accent),
-    text(esc(title), { x: x + 38, y: y + 24.5, size: 13, weight: 600, fill: theme.ink, mono: true }),
+    square(x + inset, y + 15, 10, theme.accent),
+    text(esc(title), { x: x + inset + 18, y: y + 24.5, size: 13, weight: 600, fill: theme.ink, mono: true }),
   ];
   let css = '';
-  let right = x + w - 20;
+  let right = x + w - inset;
   if (output !== undefined && output !== null) {
     const label = String(output);
     const pillWidth = Math.round(monoWidth(label, 11) + 14);
@@ -234,22 +235,17 @@ export function header(theme, { x = 0, y = 0, w, title, command, output, cycle =
     right -= pillWidth + 8;
   }
   if (command) {
-    // textLength pins the line to the width the layout assumes, so the curtain
-    // and the cursor stay on the letters whichever monospace font is installed.
+    // textLength pins the command to the width the layout assumes, so the
+    // curtain and the cursor stay on the letters whichever monospace font is
+    // installed. The prompt is a text of its own: Safari misplaces a tspan
+    // inside a text that has a textLength.
+    const width = monoWidth(command, 12);
+    const left = right - width;
     parts.push(
-      text(`<tspan fill="${theme.faint}">$ </tspan>${esc(command)}`, {
-        x: right,
-        y: y + 24.5,
-        size: 12,
-        fill: theme.muted,
-        anchor: 'end',
-        mono: true,
-        attrs: `textLength="${n(monoWidth(`$ ${command}`, 12))}"`,
-      }),
+      text('$', { x: left - monoWidth('$ ', 12), y: y + 24.5, size: 12, fill: theme.faint, mono: true }),
+      text(esc(command), { x: left, y: y + 24.5, size: 12, fill: theme.muted, mono: true, attrs: `textLength="${n(width)}"` }),
     );
     if (cycle) {
-      const width = monoWidth(command, 12);
-      const left = right - width;
       const from = share(TYPING.start, cycle);
       const done = TYPING.start + typingTime(command);
       const steps = `animation-timing-function:steps(${command.length},end)`;
@@ -271,6 +267,81 @@ export function header(theme, { x = 0, y = 0, w, title, command, output, cycle =
   );
   return { body: parts.join(''), css };
 }
+
+const LOOP_TYPING = { lead: 200, perKey: 34, hold: 1000, holdPerKey: 42, perKeyBack: 15, tail: 120 };
+
+/**
+ * A line of monospace text that types itself, holds, erases itself and moves
+ * on to the next entry, on a loop of its own. Every entry is drawn at (x, y);
+ * a canvas-colored curtain uncovers and covers them one key at a time, led by
+ * a cursor block, and `textLength` pins each entry to the width the layout
+ * assumes. A longer entry is held longer. The markup belongs in a group that
+ * shows only in motion (see STATES). Returns the markup and its CSS.
+ */
+export function typedLoop(theme, { x, y, size, entries, fill, key = 'y' }) {
+  const advance = size * MONO_ADVANCE;
+  const longest = Math.max(...entries.map((entry) => entry.length));
+  const width = longest * advance + 2; // the curtain, with room for the last letter's overhang
+
+  // The timeline, entry by entry: a beat, the typing, the hold, the erasing.
+  let clock = 0;
+  const spans = entries.map((entry) => {
+    const keys = entry.length;
+    const typeFrom = clock + LOOP_TYPING.lead;
+    const typeTo = typeFrom + keys * LOOP_TYPING.perKey;
+    const eraseFrom = typeTo + LOOP_TYPING.hold + keys * LOOP_TYPING.holdPerKey;
+    const eraseTo = eraseFrom + keys * LOOP_TYPING.perKeyBack;
+    const span = { entry, keys, covered: clock, typeFrom, typeTo, eraseFrom, eraseTo };
+    clock = eraseTo + LOOP_TYPING.tail;
+    return span;
+  });
+  const period = clock;
+
+  // The curtain and the cursor keep the same beat: at rest before an entry,
+  // one step per key while it is typed, still while it holds, and back.
+  const stops = (state) =>
+    spans
+      .map(({ keys, covered, typeFrom, typeTo, eraseFrom }) => {
+        const steps = `animation-timing-function:steps(${keys})`;
+        return (
+          `${share(covered, period)},${share(typeFrom, period)}{${state(0)};${steps}}` +
+          `${share(typeTo, period)},${share(eraseFrom, period)}{${state(keys)};${steps}}`
+        );
+      })
+      .join('') + `${share(spans.at(-1).eraseTo, period)},to{${state(0)}}`;
+  const uncovered = (keys) => `transform:scaleX(${Math.round((1 - (keys * advance) / width) * 1e4) / 1e4})`;
+  const travelled = (keys) => `transform:translateX(${n(keys * advance)}px)`;
+
+  const css =
+    spans
+      .map(({ typeFrom, eraseTo }, index) =>
+        // An entry is swapped in and out while the curtain covers the whole line.
+        turn(`${key}${index}`, period, { show: typeFrom - 100, enter: 40, hide: eraseTo + 40, exit: 40, ease: 'linear' }),
+      )
+      .join('') +
+    `.${key}c{animation:${key}c ${period}ms linear infinite}@keyframes ${key}c{${stops(uncovered)}}` +
+    `.${key}k{animation:${key}k ${period}ms linear infinite}@keyframes ${key}k{${stops(travelled)}}`;
+
+  const body =
+    spans
+      .map(({ entry, keys }, index) =>
+        text(esc(entry), { x, y, size, fill, mono: true, attrs: `class="${key}${index}" textLength="${n(keys * advance)}"` }),
+      )
+      .join('') +
+    `<rect class="${key}c" style="transform-origin:${n(x + width)}px 0" x="${n(x)}" y="${n(y - size)}" width="${n(width)}" height="${n(size * 1.45)}" fill="${theme.canvas}"/>` +
+    `<rect class="${key}k" x="${n(x + 0.5)}" y="${n(y - size * 0.9)}" width="${n(advance * 0.9)}" height="${n(size * 1.15)}" rx="1.5" fill="${theme.accent}"/>`;
+
+  return { body, css };
+}
+
+/**
+ * CSS for the two classes that split a picture between its states. A `still`
+ * part shows only at rest (no CSS, or reduced motion); a `moving` part shows
+ * only while the animations run, and also carries opacity="0".
+ */
+export const STATES =
+  '.still{animation:still 1s linear infinite}@keyframes still{0%,to{opacity:0}}' +
+  '.moving{animation:moving 1s linear infinite}@keyframes moving{0%,to{opacity:1}}';
 
 const REDUCED_MOTION = '@media (prefers-reduced-motion:reduce){*{animation:none!important}}';
 

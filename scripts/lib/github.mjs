@@ -168,6 +168,49 @@ async function fetchRepositoriesByName(token, names) {
   return new Map(valid.map((fullName, index) => [fullName.toLowerCase(), data?.[`r${index}`] ?? null]));
 }
 
+const MERGE = /^Merge (pull request|branch|remote-tracking branch|tag) /i;
+
+/**
+ * The newest commit of the user's own in each of their public repositories,
+ * newest first, up to `limit`. Forks and private repositories are never
+ * read. Merge commits are passed over, and so are commits by anyone else,
+ * such as the bots that keep generated files fresh. `exclude` names
+ * repositories to leave out; the profile repository itself always is.
+ */
+async function fetchActivity(token, login, name, { limit = 5, exclude = [] } = {}) {
+  if (limit <= 0) return [];
+  const data = await graphql(
+    token,
+    `query Activity($login: String!) {
+      user(login: $login) {
+        repositories(ownerAffiliations: OWNER, privacy: PUBLIC, isFork: false, first: 20, orderBy: { field: PUSHED_AT, direction: DESC }) {
+          nodes {
+            name
+            isPrivate
+            defaultBranchRef { target { ... on Commit { history(first: 20) { nodes { oid message committedDate author { name user { login } } } } } } }
+          }
+        }
+      }
+    }`,
+    { login },
+  );
+  const same = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
+  const skipped = new Set([login, ...exclude].map((repo) => repo.toLowerCase()));
+  // A commit made under an e-mail address that is not on the account has no
+  // user; the author name then has to match the profile name.
+  const own = (author) => (author?.user ? same(author.user.login, login) : Boolean(name) && same(author?.name, name));
+  return data.user.repositories.nodes
+    .filter((repository) => !repository.isPrivate && !skipped.has(repository.name.toLowerCase()))
+    .flatMap((repository) => {
+      const commits = repository.defaultBranchRef?.target?.history?.nodes ?? [];
+      const commit = commits.find((entry) => own(entry.author) && !MERGE.test(entry.message));
+      if (!commit) return [];
+      return [{ repo: repository.name, hash: commit.oid.slice(0, 7), message: commit.message.split('\n')[0].trim(), date: commit.committedDate.slice(0, 10) }];
+    })
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, limit);
+}
+
 /**
  * Ranks languages across the user's own (non-fork) repositories and returns
  * whole percentages that add up to 100, with the tail folded into "Other".
@@ -246,13 +289,14 @@ export function computeStreaks(days) {
 }
 
 /** Fetches everything the profile needs and reduces it to render-ready data. */
-export async function fetchProfile({ token, login, featured = [], languages = {} }) {
+export async function fetchProfile({ token, login, featured = [], languages = {}, activity = {} }) {
   const overview = await fetchOverview(token, login);
   const collection = overview.contributionsCollection;
-  const [repositories, years, featuredByName] = await Promise.all([
+  const [repositories, years, featuredByName, commits] = await Promise.all([
     fetchRepositories(token, login),
     fetchYears(token, login, collection.contributionYears),
     fetchRepositoriesByName(token, featured),
+    fetchActivity(token, login, overview.name, activity),
   ]);
 
   const weeks = collection.contributionCalendar.weeks.map((week) =>
@@ -294,6 +338,8 @@ export async function fetchProfile({ token, login, featured = [], languages = {}
     ),
     calendar: { total: collection.contributionCalendar.totalContributions, weeks },
     streak: { total: days.reduce((sum, day) => sum + day.count, 0), ...computeStreaks(days) },
+    activity: commits,
+    today,
     repositories: {
       pinned: overview.pinnedItems.nodes.filter(Boolean),
       featured: featuredByName,

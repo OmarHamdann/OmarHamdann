@@ -3,35 +3,44 @@
 // README wraps in a real link, and footer.svg is the terminal status bar that
 // closes the page.
 
-import { WIDTH } from '../theme.mjs';
 import { MONO, esc, monoWidth, n, panel, share, square, svgDocument, text, turn } from '../svg.mjs';
 import { SQUARES, boardDef, markExtent, markParts } from '../marks.mjs';
 
-const CARD_GAP = 10;
-export const LINK_CARD_HEIGHT = 104;
-const LINK = { pitch: 3, top: 13, labelGap: 9, labelSize: 12.5 };
+// `perRow` is how many cards share a row. A wide row holds them all; a narrow
+// one would leave each card about 50px on a phone, so there they go three to
+// a row and the README makes every picture a third of the column wide.
+const LINK = {
+  desktop: { perRow: Infinity, gap: 10, height: 104, corner: 10, pitch: 3, top: 13, labelGap: 9, labelSize: 12.5, labelWeight: 600 },
+  phone: { perRow: 3, gap: 8, height: 100, corner: 10, pitch: 3, top: 12, labelGap: 8, labelSize: 12.5, labelWeight: 600 },
+};
+
+/** How many contact cards share a row in this layout. */
+export const linksPerRow = (layout, count) => Math.min(count, LINK[layout.id].perRow);
+
 const LINK_CYCLE = 16000;
 const LINK_RIPPLES = [5500, 10500]; // when the row's two ripples set off
 const LINK_BUMP = 520;
 
 /**
  * One contact card. The README sets the cards side by side with no space
- * between the images, each `100 / count` percent wide, so the gutters are
- * drawn inside the slices: card `index` is shifted right far enough that the
- * first card starts at the left edge of the row and the last ends at the right.
+ * between the images, each an equal share of the row wide, so the gutters are
+ * drawn inside the slices: a card is shifted right far enough that the first
+ * card of a row starts at its left edge and the last ends at its right.
  *
  * Each card is its own file with its own clock; they load together, so the
  * marks light up along the row one after another, hold while a ripple passes
  * from card to card, and go dark for a beat. The label stays readable.
  */
-export function renderLinkCard(theme, { link, index, count }) {
-  const sliceWidth = WIDTH / count;
-  const cardWidth = (WIDTH - (count - 1) * CARD_GAP) / count;
-  const x = (index * CARD_GAP) / count;
-  const board = markExtent(LINK.pitch);
+export function renderLinkCard(theme, layout, { link, index, count }) {
+  const g = LINK[layout.id];
+  const perRow = linksPerRow(layout, count);
+  const sliceWidth = layout.width / perRow;
+  const cardWidth = (layout.width - (perRow - 1) * g.gap) / perRow;
+  const x = ((index % perRow) * g.gap) / perRow;
+  const board = markExtent(g.pitch);
   const centerX = x + cardWidth / 2;
-  const centerY = LINK.top + board / 2;
-  const parts = markParts(theme, link.icon, { pitch: LINK.pitch, fallback: link.label });
+  const centerY = g.top + board / 2;
+  const parts = markParts(theme, link.icon, { pitch: g.pitch, fallback: link.label });
 
   // The second pass of the ripple shares the first one's keyframes.
   const first = LINK_RIPPLES[0] + index * 130;
@@ -51,23 +60,23 @@ export function renderLinkCard(theme, { link, index, count }) {
     `${share(LINK_BUMP * 0.4, LINK_CYCLE)},${share(second + LINK_BUMP * 0.4, LINK_CYCLE)}{transform:scale(1.14)}}`;
 
   const body =
-    `<rect x="${n(x + 0.5)}" y=".5" width="${n(cardWidth - 1)}" height="${LINK_CARD_HEIGHT - 1}" rx="10" fill="${theme.canvas}" stroke="${theme.line}"/>` +
+    `<rect x="${n(x + 0.5)}" y=".5" width="${n(cardWidth - 1)}" height="${g.height - 1}" rx="${g.corner}" fill="${theme.canvas}" stroke="${theme.line}"/>` +
     `<g transform="translate(${n(centerX)} ${n(centerY)})" ${SQUARES}>` +
     parts.board +
     `<g class="m"><g class="rp">${parts.lit}</g></g>` +
     '</g>' +
     text(esc(link.label), {
       x: centerX,
-      y: LINK.top + board + LINK.labelGap + LINK.labelSize * 0.82,
-      size: LINK.labelSize,
-      weight: 600,
+      y: g.top + board + g.labelGap + g.labelSize * 0.82,
+      size: g.labelSize,
+      weight: g.labelWeight,
       fill: theme.ink,
       anchor: 'middle',
     });
 
   return svgDocument({
     width: sliceWidth,
-    height: LINK_CARD_HEIGHT,
+    height: g.height,
     title: link.label,
     desc: `Link to ${link.label}.`,
     css,
@@ -76,8 +85,13 @@ export function renderLinkCard(theme, { link, index, count }) {
   });
 }
 
-const HEIGHT = 46;
-const BASELINE = 28;
+// A wide bar runs the command and its output along one line; a narrow bar
+// gives each of the three its own line, `leading` apart.
+const BAR = {
+  desktop: { inset: 20, height: 46 },
+  phone: { inset: 16, height: 82, leading: 19 },
+};
+const BASELINE = 28; // of the command
 const SIZE = 12;
 const CYCLE = 12; // seconds for one replay of the push
 
@@ -86,19 +100,22 @@ const CYCLE = 12; // seconds for one replay of the push
  * output follow while a row of squares fills like a progress bar, and the
  * cursor rests at the end. With animation off, the finished state shows.
  */
-export function renderFooter(theme, { steps }) {
+export function renderFooter(theme, layout, { steps }) {
+  const g = BAR[layout.id];
   const [command, progress, done] = steps;
-  const promptX = 20;
+  const promptX = g.inset;
   const commandX = promptX + monoWidth('$ ', SIZE);
   const commandWidth = monoWidth(command, SIZE);
-  const progressX = commandX + commandWidth + 26;
-  const doneX = progressX + monoWidth(progress, SIZE) + 26;
+  const progressX = g.leading ? promptX : commandX + commandWidth + 26;
+  const progressY = BASELINE + (g.leading ?? 0);
+  const doneX = g.leading ? promptX : progressX + monoWidth(progress, SIZE) + 26;
+  const doneY = BASELINE + 2 * (g.leading ?? 0);
   const cursorX = doneX + monoWidth(done, SIZE) + 7;
 
   // textLength pins every string to the width the layout assumes, so the
   // typing cursor stays on the letters whichever monospace font is installed.
-  const mono = (content, x, fill, attrs = '') =>
-    `<text x="${n(x)}" y="${BASELINE}" font-family="${MONO}" font-size="${SIZE}" fill="${fill}"` +
+  const mono = (content, x, y, fill, attrs = '') =>
+    `<text x="${n(x)}" y="${y}" font-family="${MONO}" font-size="${SIZE}" fill="${fill}"` +
     (content.length > 1 ? ` textLength="${n(monoWidth(content, SIZE))}"` : '') +
     `${attrs ? ` ${attrs}` : ''}>${esc(content)}</text>`;
 
@@ -112,7 +129,7 @@ export function renderFooter(theme, { steps }) {
   // Progress squares on the right, lit one after another while objects "write".
   const cells = 10;
   const pitch = 11;
-  const cellsLeft = WIDTH - 20 - (cells * pitch - 3);
+  const cellsLeft = layout.width - g.inset - (cells * pitch - 3);
   const startAt = 18.5; // percent of the cycle
   const endAt = 25.5;
   let cellCss = '';
@@ -137,18 +154,18 @@ export function renderFooter(theme, { steps }) {
     cellCss;
 
   const body =
-    panel(theme, { w: WIDTH, h: HEIGHT }) +
-    mono('$', promptX, theme.faint) +
-    mono(command, commandX, theme.ink, 'class="cmd"') +
-    mono(progress, progressX, theme.muted, 'class="o1"') +
-    mono(done, doneX, theme.ink, 'class="o2" font-weight="600"') +
-    `<rect class="cur" x="${n(cursorX)}" y="16" width="7" height="15" rx="1.5" fill="${theme.accent}"/>` +
+    panel(theme, { w: layout.width, h: g.height }) +
+    mono('$', promptX, BASELINE, theme.faint) +
+    mono(command, commandX, BASELINE, theme.ink, 'class="cmd"') +
+    mono(progress, progressX, progressY, theme.muted, 'class="o1"') +
+    mono(done, doneX, doneY, theme.ink, 'class="o2" font-weight="600"') +
+    `<rect class="cur" x="${n(cursorX)}" y="${doneY - 12}" width="7" height="15" rx="1.5" fill="${theme.accent}"/>` +
     curtain +
     meter;
 
   return svgDocument({
-    width: WIDTH,
-    height: HEIGHT,
+    width: layout.width,
+    height: g.height,
     title: 'Terminal status bar',
     desc: `$ ${command}. ${progress} ${done}.`,
     css,

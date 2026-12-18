@@ -1,24 +1,41 @@
 // stack.svg: every technology as a small board of squares with its mark lit
-// on it. The group the profile leads with is set as one row of larger
-// boards; the others follow in rows of ten.
+// on it. The group the profile leads with is set in larger boards. A wide
+// card has room for eight of those in a row and ten of the regular ones; a
+// narrow card for four and five.
 //
 // On a loop: the command is typed, the marks light up one after another in
 // reading order and the count lands, the grid holds while a ripple runs
 // through it twice, and the marks go dark again. The boards and the group
 // names never leave.
 
-import { WIDTH } from '../theme.mjs';
 import { HEADER_HEIGHT, esc, fitText, header, n, panel, share, svgDocument, text, textWidth, turn, typed } from '../svg.mjs';
 import { SQUARES, boardDef, markExtent, markParts } from '../marks.mjs';
 
-const SIDE = 20;
-const BOTTOM = 18;
-// How a group is set. `size: 'large'` in the config picks the first one.
-// Whole-pixel pitches keep the squares even on standard-density screens.
-const SIZES = {
-  large: { columns: 8, pitch: 4, label: 11.5, leading: 14.5 },
-  regular: { columns: 10, pitch: 3, label: 10.5, leading: 13 },
+// `inset` is where the captions start and `side` the space beside the grid.
+// `sizes` is how a group is set: `size: 'large'` in the config picks the
+// first one.
+const GEOMETRY = {
+  // Whole-pixel pitches keep the squares even on standard-density screens.
+  desktop: {
+    inset: 20,
+    side: 20,
+    sizes: {
+      large: { columns: 8, pitch: 4, label: 11.5, leading: 14.5 },
+      regular: { columns: 10, pitch: 3, label: 10.5, leading: 13 },
+    },
+  },
+  // A narrow card is scaled to its screen, so nothing lands on whole pixels
+  // there and the pitches are free to fill the columns.
+  phone: {
+    inset: 16,
+    side: 12,
+    sizes: {
+      large: { columns: 4, pitch: 3.2, label: 11.5, leading: 14.5 },
+      regular: { columns: 5, pitch: 2.6, label: 10.5, leading: 13 },
+    },
+  },
 };
+const BOTTOM = 18;
 const LABEL_WEIGHT = 500;
 const LABEL_GAP = 8; // from a board to its label
 const LABEL_CLEARANCE = 4; // the least space between two neighboring labels
@@ -47,26 +64,35 @@ function labelLines(label, { maxWidth, size }) {
   return (best ? best.pair : [label]).map((line) => fitText(line, { maxWidth, size, weight: LABEL_WEIGHT }));
 }
 
-export function renderStack(theme, { groups }) {
+export function renderStack(theme, layout, { groups }) {
+  const g = GEOMETRY[layout.id];
+  const width = layout.width;
+
   // Lay the groups out from the header down: a caption line, then the rows.
+  // A row is as tall as its longest label needs.
   let cursor = HEADER_HEIGHT;
   let count = 0;
   const blocks = groups.map((group) => {
-    const size = SIZES[group.size] ?? SIZES.regular;
-    const cell = (WIDTH - 2 * SIDE) / size.columns;
+    const size = g.sizes[group.size] ?? g.sizes.regular;
+    const cell = (width - 2 * g.side) / size.columns;
     const board = markExtent(size.pitch);
     const labels = group.items.map((item) => labelLines(item.name, { maxWidth: cell - LABEL_CLEARANCE, size: size.label }));
-    const rowHeight = board + LABEL_GAP + Math.max(1, ...labels.map((lines) => lines.length)) * size.leading;
     const rows = Math.ceil(group.items.length / size.columns);
     const captionBaseline = cursor + CAPTION.above;
     const top = captionBaseline + CAPTION.below;
-    cursor = top + rows * rowHeight + Math.max(0, rows - 1) * ROW_GAP;
+    const rowTops = [];
+    let linesAbove = 0;
+    for (let row = 0; row < rows; row++) {
+      rowTops.push(top + row * (board + LABEL_GAP + ROW_GAP) + linesAbove * size.leading);
+      linesAbove += Math.max(1, ...labels.slice(row * size.columns, (row + 1) * size.columns).map((lines) => lines.length));
+    }
+    cursor = top + rows * (board + LABEL_GAP) + Math.max(0, rows - 1) * ROW_GAP + linesAbove * size.leading;
     const items = group.items.map((item, index) => ({
       ...item,
       index: count + index,
       lines: labels[index],
-      x: SIDE + cell * ((index % size.columns) + 0.5),
-      y: top + Math.floor(index / size.columns) * (rowHeight + ROW_GAP) + board / 2,
+      x: g.side + cell * ((index % size.columns) + 0.5),
+      y: rowTops[Math.floor(index / size.columns)] + board / 2,
     }));
     count += items.length;
     return { group, size, board, captionBaseline, items };
@@ -79,11 +105,11 @@ export function renderStack(theme, { groups }) {
       const label =
         `<tspan fill="${theme.ink}" font-weight="600">${esc(group.name)}</tspan>` +
         `<tspan dx="8" fill="${theme.faint}">${total}</tspan>`;
-      const ruleLeft = SIDE + textWidth(group.name, CAPTION.size, 600) + 8 + textWidth(total, CAPTION.size) + 14;
+      const ruleLeft = g.inset + textWidth(group.name, CAPTION.size, 600) + 8 + textWidth(total, CAPTION.size) + 14;
       const ruleY = n(Math.round(captionBaseline - 4) + 0.5);
       return (
-        text(label, { x: SIDE, y: captionBaseline, size: CAPTION.size, fill: theme.muted }) +
-        `<line x1="${n(ruleLeft)}" y1="${ruleY}" x2="${WIDTH - SIDE}" y2="${ruleY}" stroke="${theme.rule}"/>`
+        text(label, { x: g.inset, y: captionBaseline, size: CAPTION.size, fill: theme.muted }) +
+        `<line x1="${n(ruleLeft)}" y1="${ruleY}" x2="${width - g.inset}" y2="${ruleY}" stroke="${theme.rule}"/>`
       );
     })
     .join('');
@@ -98,7 +124,7 @@ export function renderStack(theme, { groups }) {
       const marks = items
         .map((item) => {
           const parts = markParts(theme, item.icon, { pitch: size.pitch, fallback: item.name });
-          const delay = RIPPLES[0] + Math.round(((item.x / WIDTH) * RIPPLE_TRAVEL.across + (item.y / height) * RIPPLE_TRAVEL.down) / 10) * 10;
+          const delay = RIPPLES[0] + Math.round(((item.x / width) * RIPPLE_TRAVEL.across + (item.y / height) * RIPPLE_TRAVEL.down) / 10) * 10;
           css += turn(`k${item.index}`, CYCLE, {
             show: start + item.index * MARK_EVERY,
             enter: 420,
@@ -133,18 +159,19 @@ export function renderStack(theme, { groups }) {
     `${share(BUMP * 0.4, CYCLE)},${share(second + BUMP * 0.4, CYCLE)}{transform:scale(1.14)}}`;
 
   const head = header(theme, {
-    w: WIDTH,
+    w: width,
     title: 'stack',
     command: COMMAND,
     output: count,
     cycle: CYCLE,
     outputTurn: { show: start + count * MARK_EVERY + 120, enter: 320, hide: CLEAR, exit: 160 },
+    inset: g.inset,
   });
 
-  const body = panel(theme, { w: WIDTH, h: height }) + head.body + captions + `<g ${SQUARES}>${grid}</g>`;
+  const body = panel(theme, { w: width, h: height }) + head.body + captions + `<g ${SQUARES}>${grid}</g>`;
 
   return svgDocument({
-    width: WIDTH,
+    width,
     height,
     title: `Stack: ${count} technologies`,
     desc: groups.map((group) => `${group.name}: ${group.items.map((item) => item.name).join(', ')}.`).join(' '),

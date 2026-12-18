@@ -1,10 +1,11 @@
-// about.svg: the career timeline drawn as a commit graph. Refs and short
-// hashes sit left of the lane, the milestone title and description right of it.
+// about.svg: the career timeline drawn as a commit graph. On a wide card the
+// refs and short hashes sit left of the lane, the milestone title and
+// description right of it; on a narrow card the lane runs down the left edge
+// and each commit's ref and hash get a line of their own above its title.
 //
 // On a loop: `git log --graph` is typed, the commits print one after another
 // while the lane grows down to meet them, the log holds, and it is cleared.
 
-import { WIDTH } from '../theme.mjs';
 import {
   HEADER_HEIGHT,
   esc,
@@ -20,10 +21,18 @@ import {
   wrapText,
 } from '../svg.mjs';
 
-const REF_RIGHT = 138; // right edge of the ref column
-const LANE_X = 160; // center of the commit lane
-const TEXT_X = 186;
+// `lane` is the center of the commit lane and `text` the left edge of the
+// copy. With `refRight` the refs are set in a column that ends there;
+// without it they go above the title. The other distances run down a commit,
+// from baseline to baseline: `titleAt` from the commit's node to its title,
+// `bodyAfter` from the title to the text, `rowAfter` from the text to the
+// next node, and `bottom` from the last line to the card's edge.
+const GEOMETRY = {
+  desktop: { inset: 20, lane: 160, text: 186, right: 28, refRight: 138, title: 15, titleAt: 5, bodyAfter: 23, rowAfter: 39, bottom: 25 },
+  phone: { inset: 16, lane: 23, text: 43, right: 16, title: 14.5, titleAt: 29, bodyAfter: 22, rowAfter: 34, bottom: 22 },
+};
 const NODE = 12;
+const TITLE_LEADING = 20;
 const BODY_SIZE = 13;
 const BODY_LEADING = 19;
 
@@ -35,28 +44,41 @@ const CLEAR = CYCLE - 1300;
 // Newer commits burn brighter, like recent days on a contribution graph.
 const nodeLevel = (index) => [4, 3, 2][index] ?? 2;
 
-export function renderAbout(theme, { timeline }) {
+export function renderAbout(theme, layout, { timeline }) {
+  const g = GEOMETRY[layout.id];
+  const width = layout.width;
+  const copyWidth = width - g.text - g.right;
+  const inColumn = g.refRight !== undefined;
+
+  // Lay the commits out from the header down. `y` is the middle of a commit's node.
   let cursor = HEADER_HEIGHT + 32;
+  let height = cursor;
   const rows = timeline.map((entry, index) => {
-    const lines = wrapText(entry.body, { maxWidth: WIDTH - TEXT_X - 28, size: BODY_SIZE });
-    const row = { ...entry, index, y: cursor, lines, hash: shortHash(`${entry.ref} ${entry.title}`) };
-    cursor += 30 + lines.length * BODY_LEADING + 18;
-    return row;
+    const y = cursor;
+    const titles = wrapText(entry.title, { maxWidth: copyWidth, size: g.title, weight: 600 });
+    const lines = wrapText(entry.body, { maxWidth: copyWidth, size: BODY_SIZE });
+    const bodyAt = y + g.titleAt + (titles.length - 1) * TITLE_LEADING + g.bodyAfter;
+    const lastLine = bodyAt + (lines.length - 1) * BODY_LEADING;
+    cursor = lastLine + g.rowAfter;
+    height = lastLine + g.bottom;
+    return { ...entry, index, y, titles, lines, bodyAt, hash: shortHash(`${entry.ref} ${entry.title}`) };
   });
-  const height = cursor - 18 + 4;
   const first = rows[0];
   const last = rows[rows.length - 1];
   const laneLength = last.y - first.y;
 
+  // The ref and the hash: right aligned in their column, or in a line that
+  // starts where the copy does, the hash after the ref.
   const refs = rows.map((row) => {
       const isHead = /\bHEAD\b/.test(row.ref);
+      const pillWidth = Math.round(monoWidth(row.ref, 11) + 18);
       let ref;
       if (isHead) {
-        const width = Math.round(monoWidth(row.ref, 11) + 18);
+        const left = inColumn ? g.refRight - pillWidth : g.text;
         ref =
-          `<rect x="${n(REF_RIGHT - width + 0.5)}" y="${n(row.y - 10.5)}" width="${width - 1}" height="21" rx="10.5" fill="${theme.card}" stroke="${theme.accent}"/>` +
+          `<rect x="${n(left + 0.5)}" y="${n(row.y - 10.5)}" width="${pillWidth - 1}" height="21" rx="10.5" fill="${theme.card}" stroke="${theme.accent}"/>` +
           text(esc(row.ref), {
-            x: REF_RIGHT - width / 2,
+            x: left + pillWidth / 2,
             y: row.y + 4,
             size: 11,
             weight: 600,
@@ -66,20 +88,20 @@ export function renderAbout(theme, { timeline }) {
           });
       } else {
         ref = text(esc(row.ref), {
-          x: REF_RIGHT,
+          x: inColumn ? g.refRight : g.text,
           y: row.y + 4,
           size: 12,
           fill: theme.accentInk,
-          anchor: 'end',
+          anchor: inColumn ? 'end' : undefined,
           mono: true,
         });
       }
       const hash = text(row.hash, {
-        x: REF_RIGHT,
-        y: row.y + 24,
+        x: inColumn ? g.refRight : g.text + (isHead ? pillWidth : monoWidth(row.ref, 12)) + 10,
+        y: row.y + (inColumn ? 24 : 4),
         size: 11,
         fill: theme.faint,
-        anchor: 'end',
+        anchor: inColumn ? 'end' : undefined,
         mono: true,
       });
       return ref + hash;
@@ -87,12 +109,16 @@ export function renderAbout(theme, { timeline }) {
 
   const copy = rows.map(
     (row) =>
-      text(esc(row.title), { x: TEXT_X, y: row.y + 5, size: 15, weight: 600, fill: theme.ink }) +
+      row.titles
+        .map((line, index) =>
+          text(esc(line), { x: g.text, y: row.y + g.titleAt + index * TITLE_LEADING, size: g.title, weight: 600, fill: theme.ink }),
+        )
+        .join('') +
       row.lines
         .map((line, index) =>
           text(esc(line), {
-            x: TEXT_X,
-            y: row.y + 28 + index * BODY_LEADING,
+            x: g.text,
+            y: row.bodyAt + index * BODY_LEADING,
             size: BODY_SIZE,
             fill: theme.muted,
           }),
@@ -103,14 +129,14 @@ export function renderAbout(theme, { timeline }) {
   // One group per commit, so its ref, hash, title and text print together.
   const lines = rows.map((row, index) => `<g class="c${index}">${refs[index]}${copy[index]}</g>`).join('');
 
-  const lane = `<line class="lane" x1="${LANE_X}" y1="${n(first.y)}" x2="${LANE_X}" y2="${n(last.y)}" stroke="${theme.line}" stroke-width="2" stroke-dasharray="${n(laneLength)}"/>`;
+  const lane = `<line class="lane" x1="${g.lane}" y1="${n(first.y)}" x2="${g.lane}" y2="${n(last.y)}" stroke="${theme.line}" stroke-width="2" stroke-dasharray="${n(laneLength)}"/>`;
 
   // Each node gets a canvas-colored ring so it cuts cleanly through the lane.
   const nodes = rows
     .map((row) => {
-      const origin = `transform-origin:${LANE_X}px ${n(row.y)}px`;
+      const origin = `transform-origin:${g.lane}px ${n(row.y)}px`;
       return (
-        `<rect class="k${row.index}" style="${origin}" x="${n(LANE_X - NODE / 2)}" y="${n(row.y - NODE / 2)}" width="${NODE}" height="${NODE}" rx="3" ` +
+        `<rect class="k${row.index}" style="${origin}" x="${n(g.lane - NODE / 2)}" y="${n(row.y - NODE / 2)}" width="${NODE}" height="${NODE}" rx="3" ` +
         `fill="${theme.cells[nodeLevel(row.index)]}" stroke="${theme.canvas}" stroke-width="3" paint-order="stroke"/>`
       );
     })
@@ -120,8 +146,8 @@ export function renderAbout(theme, { timeline }) {
   // from the first commit to the newest. Both exist only in motion.
   const live =
     '<g class="live" opacity="0">' +
-    `<rect class="spark" x="${n(LANE_X - 2.5)}" y="${n(last.y - 2.5)}" width="5" height="5" rx="1.5" fill="${theme.accent}"/>` +
-    `<rect class="pulse" style="transform-origin:${LANE_X}px ${n(first.y)}px" x="${n(LANE_X - 11)}" y="${n(first.y - 11)}" width="22" height="22" rx="6" stroke="${theme.accent}" stroke-width="1.5"/>` +
+    `<rect class="spark" x="${n(g.lane - 2.5)}" y="${n(last.y - 2.5)}" width="5" height="5" rx="1.5" fill="${theme.accent}"/>` +
+    `<rect class="pulse" style="transform-origin:${g.lane}px ${n(first.y)}px" x="${n(g.lane - 11)}" y="${n(first.y - 11)}" width="22" height="22" rx="6" stroke="${theme.accent}" stroke-width="1.5"/>` +
     '</g>';
 
   const start = typed(COMMAND);
@@ -157,9 +183,9 @@ export function renderAbout(theme, { timeline }) {
       '<feMerge><feMergeNode in="halo"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
     : '';
 
-  const head = header(theme, { w: WIDTH, title: 'about', command: COMMAND, cycle: CYCLE });
+  const head = header(theme, { w: width, title: 'about', command: COMMAND, cycle: CYCLE, inset: g.inset });
   const body =
-    panel(theme, { w: WIDTH, h: height }) +
+    panel(theme, { w: width, h: height }) +
     head.body +
     lane +
     live +
@@ -167,7 +193,7 @@ export function renderAbout(theme, { timeline }) {
     lines;
 
   return svgDocument({
-    width: WIDTH,
+    width,
     height,
     title: 'About: career timeline as a commit graph',
     desc: rows.map((row) => `${row.ref}: ${row.title}. ${row.body}.`).join(' '),
