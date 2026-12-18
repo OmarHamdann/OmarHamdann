@@ -37,7 +37,7 @@
     <source media="(prefers-color-scheme: light) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: light) and (min-width: 921px)" srcset="assets/light/stats-and-langs.svg">
     <source media="(prefers-color-scheme: dark)" srcset="assets/dark/phone/stats-and-langs.svg">
     <source media="(prefers-color-scheme: light)" srcset="assets/light/phone/stats-and-langs.svg">
-    <img src="assets/dark/stats-and-langs.svg" width="100%" alt="GitHub stats: 4,443 commits, 451 pull requests, 1 issue, 24 stars, 36 public repos. Top languages: JavaScript 36%, TypeScript 19%, HTML 14%, Swift 10%, CSS 9%, Other 12%.">
+    <img src="assets/dark/stats-and-langs.svg" width="100%" alt="GitHub stats: 4,445 commits, 451 pull requests, 1 issue, 24 stars, 36 public repos. Top languages: JavaScript 36%, TypeScript 19%, HTML 14%, Swift 10%, CSS 9%, Other 12%.">
   </picture>
 </p>
 
@@ -47,7 +47,7 @@
     <source media="(prefers-color-scheme: light) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: light) and (min-width: 921px)" srcset="assets/light/streak.svg">
     <source media="(prefers-color-scheme: dark)" srcset="assets/dark/phone/streak.svg">
     <source media="(prefers-color-scheme: light)" srcset="assets/light/phone/streak.svg">
-    <img src="assets/dark/streak.svg" width="100%" alt="2,169 contributions in the last year, 4,617 in total. Current streak: 13 days. Longest streak: 191 days.">
+    <img src="assets/dark/streak.svg" width="100%" alt="2,171 contributions in the last year, 4,619 in total. Current streak: 13 days. Longest streak: 191 days.">
   </picture>
 </p>
 
