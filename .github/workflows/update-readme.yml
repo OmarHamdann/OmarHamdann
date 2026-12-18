@@ -16,6 +16,13 @@ jobs:
   update:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      # The built-in token reads public data. The GH_STATS_TOKEN secret
+      # (a personal token) also counts private activity. When the secret
+      # is missing, expired or revoked, the run falls back to the
+      # built-in token and prints a warning instead of failing.
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_STATS_TOKEN: ${{ secrets.GH_STATS_TOKEN }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@v7
@@ -23,33 +30,31 @@ jobs:
       # The generator has no dependencies and runs on the Node.js that ships
       # with the runner (it needs version 20 or newer).
       - name: Regenerate the SVGs and README
-        env:
-          # The built-in token reads public data. The GH_STATS_TOKEN secret
-          # (a personal token) also counts private activity. When the secret
-          # is missing, expired or revoked, the run falls back to the
-          # built-in token and prints a warning instead of failing.
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_STATS_TOKEN: ${{ secrets.GH_STATS_TOKEN }}
         run: node scripts/generate-profile.mjs
 
       # The generator only rewrites files whose content changed, so on a day
       # without new activity there is nothing to stage and no commit is made.
       - name: Commit when something changed
         run: |
-          git add README.md assets
-          if git diff --cached --quiet; then
-            echo "Stats are unchanged, nothing to commit."
-            exit 0
-          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "chore: refresh profile stats"
-          # Another workflow may push to main in the same minute: rebase and retry.
           for attempt in 1 2 3; do
+            git add README.md assets
+            if git diff --cached --quiet; then
+              echo "Stats are unchanged, nothing to commit."
+              exit 0
+            fi
+            git commit -m "chore: refresh profile stats"
             if git push; then
               exit 0
             fi
-            git pull --rebase
+            # main moved while this run was working: another workflow pushed
+            # in the same minute, or this is a re-run of an older run.
+            # Generated files cannot be merged, so start again from the new
+            # main and regenerate there.
+            git fetch origin main
+            git reset --hard origin/main
+            node scripts/generate-profile.mjs
           done
           echo "Could not push after 3 attempts."
           exit 1
