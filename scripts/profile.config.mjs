@@ -1,5 +1,6 @@
 // Everything about the profile that is written by hand lives here. Live
-// numbers (stats, languages, streak, pinned repositories) come from GitHub.
+// numbers (stats, languages, streak, contributions by year and by weekday,
+// pinned repositories) come from GitHub.
 // After editing, run: node scripts/generate-profile.mjs
 
 export default {

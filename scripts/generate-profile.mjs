@@ -70,8 +70,9 @@ async function writeChanged(outputs) {
 
 /**
  * Deletes the cards that can come and go and were not rendered this time: a
- * contact card whose link was removed from the config, and the activity card
- * when there is no public commit to show.
+ * contact card whose link was removed from the config, the activity card
+ * when there is no public commit to show, and the history card when there
+ * is no contribution to count.
  */
 async function removeStaleCards(outputs) {
   const removed = [];
@@ -79,7 +80,7 @@ async function removeStaleCards(outputs) {
     const files = await readdir(path.join(ROOT, directory)).catch(() => []);
     for (const file of files) {
       const relative = `${directory}/${file}`;
-      if (/^(link-.+|activity)\.svg$/.test(file) && !outputs.has(relative)) {
+      if (/^(link-.+|activity|years-and-weekdays)\.svg$/.test(file) && !outputs.has(relative)) {
         await rm(path.join(ROOT, relative));
         removed.push(relative);
       }
@@ -90,7 +91,7 @@ async function removeStaleCards(outputs) {
 
 /**
  * Fetches the profile with the first token GitHub accepts. A stats token that
- * has expired or lost its scopes must not stop the daily update: the next
+ * has expired or lost its scopes must not stop the scheduled update: the next
  * token takes over, and the run says so.
  */
 async function fetchWithFallback(tokens) {
@@ -132,13 +133,16 @@ async function main() {
   const changed = await writeChanged(outputs);
   const removed = await removeStaleCards(outputs);
 
-  const { stats, streak, calendar } = profile;
+  const { stats, streak, calendar, history } = profile;
   console.log(
     `Stats: ${stats.commits} commits, ${stats.pullRequests} PRs, ${stats.issues} issues, ${stats.stars} stars, ${stats.repositories} public repos`,
   );
   console.log(`Languages: ${profile.languages.map((language) => `${language.name} ${language.percent}%`).join(', ')}`);
   console.log(
     `Contributions: ${calendar.total} in the last year, ${streak.total} in total, current streak ${streak.current.days}, longest ${streak.longest.days}`,
+  );
+  console.log(
+    `History: ${history.years.map((entry) => `${entry.year}: ${entry.count}`).join(', ') || 'no contributions yet'}; Sunday to Saturday: ${history.weekdays.join(', ')}`,
   );
   console.log(`Activity: ${profile.activity.map((commit) => `${commit.repo} (${commit.date})`).join(', ') || 'no public commits'}`);
   console.log(`Projects: ${projects.map((project) => `${project.name} (${project.visibility})`).join(', ')}`);

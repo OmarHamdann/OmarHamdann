@@ -2,6 +2,7 @@
 // between the two markers and leaves the rest of README.md alone.
 
 import { linksPerRow } from './sections/footer.mjs';
+import { describeHistory } from './sections/years.mjs';
 import { esc, formatCount } from './svg.mjs';
 import { LAYOUTS } from './theme.mjs';
 
@@ -97,7 +98,7 @@ const counted = (value, unit) => `${formatCount(value)} ${unit}${value === 1 ? '
  * looks like.
  */
 function altTexts({ config, profile, projects }) {
-  const { stats, languages, calendar, streak, activity = [] } = profile;
+  const { stats, languages, calendar, streak, history, activity = [] } = profile;
   return {
     hero: `${config.name}: ${config.role}. ${config.focus}. ${config.location}.`,
     about: `About, as a commit log, newest first: ${config.timeline.map((entry) => entry.title).join('; ')}.`,
@@ -109,6 +110,7 @@ function altTexts({ config, profile, projects }) {
     streak:
       `${counted(calendar.total, 'contribution')} in the last year, ${formatCount(streak.total)} in total. ` +
       `Current streak: ${counted(streak.current.days, 'day')}. Longest streak: ${counted(streak.longest.days, 'day')}.`,
+    history: history?.years.length ? describeHistory(history) : '',
     activity: `Latest public commits, newest first: ${activity.map((commit) => `${commit.repo}: ${commit.message}`).join('; ')}.`,
     projects: `Projects: ${projects.map((project) => project.name).join(', ')}.`,
     devcard: `DevCard: ${config.name}'s reading activity and favorite topics.`,
@@ -133,6 +135,7 @@ export function renderReadmeBlock({ config, profile, projects, devcard = null })
     section('stats-and-langs.svg', alt.stats),
     '',
     section('streak.svg', alt.streak),
+    ...(alt.history ? ['', section('years-and-weekdays.svg', alt.history)] : []),
     ...(profile.activity?.length ? ['', section('activity.svg', alt.activity, repositories)] : []),
     '',
     section('projects.svg', alt.projects, repositories),

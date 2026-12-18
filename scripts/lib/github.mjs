@@ -288,6 +288,30 @@ export function computeStreaks(days) {
   return { current, longest };
 }
 
+/**
+ * The day-by-day history added up two ways: by calendar year, from the first
+ * year with a contribution to the year of the last day, and by day of the
+ * week, Sunday first as on the contribution graph. A year with nothing in it
+ * keeps its place between two active ones. With no contribution at all there
+ * are no years.
+ */
+export function summarizeHistory(days) {
+  const perYear = new Map();
+  const weekdays = Array(7).fill(0);
+  for (const { date, count } of days) {
+    const year = Number(date.slice(0, 4));
+    perYear.set(year, (perYear.get(year) ?? 0) + count);
+    weekdays[new Date(`${date}T00:00:00Z`).getUTCDay()] += count;
+  }
+  const active = [...perYear].filter(([, count]) => count > 0).map(([year]) => year);
+  const years = [];
+  if (active.length) {
+    const last = Number(days.at(-1).date.slice(0, 4));
+    for (let year = Math.min(...active); year <= last; year++) years.push({ year, count: perYear.get(year) ?? 0 });
+  }
+  return { years, weekdays };
+}
+
 /** Fetches everything the profile needs and reduces it to render-ready data. */
 export async function fetchProfile({ token, login, featured = [], languages = {}, activity = {} }) {
   const overview = await fetchOverview(token, login);
@@ -338,6 +362,7 @@ export async function fetchProfile({ token, login, featured = [], languages = {}
     ),
     calendar: { total: collection.contributionCalendar.totalContributions, weeks },
     streak: { total: days.reduce((sum, day) => sum + day.count, 0), ...computeStreaks(days) },
+    history: summarizeHistory(days),
     activity: commits,
     today,
     repositories: {

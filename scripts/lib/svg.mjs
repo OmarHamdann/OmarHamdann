@@ -175,12 +175,16 @@ export const share = (ms, cycle) => `${n((ms / cycle) * 100)}%`;
  * settled `enter` ms later, leaving at `hide`, gone `exit` ms after that and
  * out for the rest of the cycle. `off` and `on` are the two states as CSS
  * declarations. Parts are addressed by class, one rule per moment.
+ *
+ * Parts that share a turn can each run it a little later than the last, with
+ * an animation-delay of their own. Pass `late` for those: they then wait out
+ * their delay in the `off` state, not in their finished one.
  */
-export function turn(name, cycle, { show, hide, enter = 300, exit = 200, off = 'opacity:0', on = 'opacity:1', ease = 'cubic-bezier(.2,.7,.2,1)' }) {
+export function turn(name, cycle, { show, hide, enter = 300, exit = 200, off = 'opacity:0', on = 'opacity:1', ease = 'cubic-bezier(.2,.7,.2,1)', late = false }) {
   const start = show > 0 ? `0%,${share(show, cycle)}` : '0%';
   const end = hide + exit < cycle ? `${share(hide + exit, cycle)},to` : 'to';
   return (
-    `.${name}{animation:${name} ${cycle}ms linear infinite}` +
+    `.${name}{animation:${name} ${cycle}ms linear infinite${late ? ' backwards' : ''}}` +
     `@keyframes ${name}{${start}{${off};animation-timing-function:${ease}}` +
     `${share(show + enter, cycle)},${share(hide, cycle)}{${on}}${end}{${off}}}`
   );

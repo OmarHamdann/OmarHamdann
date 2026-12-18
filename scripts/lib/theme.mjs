@@ -2,7 +2,7 @@
 //
 // `cells` is the contribution ramp: index 0 is an empty day, 1 to 4 rise in
 // intensity. Every square in every section is drawn from this ramp, which is
-// what keeps the seven SVGs reading as one system.
+// what keeps the SVGs reading as one system.
 
 export const THEMES = {
   dark: {

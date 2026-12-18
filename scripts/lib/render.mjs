@@ -11,6 +11,7 @@ import { renderProjects } from './sections/projects.mjs';
 import { renderStack } from './sections/stack.mjs';
 import { renderStatsAndLanguages } from './sections/stats.mjs';
 import { renderStreak } from './sections/streak.mjs';
+import { renderYearsAndWeekdays } from './sections/years.mjs';
 import { LAYOUTS, THEMES } from './theme.mjs';
 
 /** The folders the SVGs are written to, one for each color mode and layout. */
@@ -37,6 +38,7 @@ export function renderAll({ config, profile, mosaic, readme, devcard }) {
   const byBytesOnly = config.languages.sizeWeight === 1 && config.languages.countWeight === 0;
   const languageNote = byBytesOnly ? 'Share of code by size' : 'Weighted by code size and repository count';
   const commits = profile.activity ?? [];
+  const history = profile.history ?? { years: [], weekdays: [] };
 
   const outputs = new Map();
   for (const theme of Object.values(THEMES)) {
@@ -47,6 +49,8 @@ export function renderAll({ config, profile, mosaic, readme, devcard }) {
       put('stack.svg', renderStack(theme, layout, { groups: config.stack }));
       put('stats-and-langs.svg', renderStatsAndLanguages(theme, layout, { stats, languages: profile.languages, languageNote }));
       put('streak.svg', renderStreak(theme, layout, { calendar: profile.calendar, streak: profile.streak }));
+      // An account with no contribution yet has no history to chart.
+      if (history.years.length) put('years-and-weekdays.svg', renderYearsAndWeekdays(theme, layout, { history }));
       // With no public commit to show, the card is left out of the README.
       if (commits.length) put('activity.svg', renderActivity(theme, layout, { commits, today: profile.today }));
       put('projects.svg', renderProjects(theme, layout, { projects }));

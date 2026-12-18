@@ -2,7 +2,10 @@ name: Update profile README
 
 on:
   schedule:
-    - cron: '0 0 * * *'
+    # Every six hours: 01:23, 07:23, 13:23 and 19:23 UTC. GitHub starts
+    # scheduled runs late when many are due at the same moment, which is
+    # worst on the hour and at midnight UTC, so this keeps clear of both.
+    - cron: '23 1,7,13,19 * * *'
   workflow_dispatch:
 
 permissions:
@@ -32,8 +35,8 @@ jobs:
       - name: Regenerate the SVGs and README
         run: node scripts/generate-profile.mjs
 
-      # The generator only rewrites files whose content changed, so on a day
-      # without new activity there is nothing to stage and no commit is made.
+      # The generator only rewrites files whose content changed, so a run
+      # with no new activity has nothing to stage and makes no commit.
       - name: Commit when something changed
         run: |
           git config user.name "github-actions[bot]"
