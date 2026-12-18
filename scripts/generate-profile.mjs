@@ -8,13 +8,14 @@
 //
 // Needs Node 20 or newer and no packages. The token comes from GH_STATS_TOKEN
 // or GITHUB_TOKEN, or from the GitHub CLI (`gh auth login`) on your machine.
+// When GitHub rejects GH_STATS_TOKEN, the run carries on with the next token.
 
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import config from './profile.config.mjs';
-import { fetchProfile, resolveToken } from './lib/github.mjs';
+import { fetchProfile, resolveTokens } from './lib/github.mjs';
 import { fallbackMosaic, mosaicFromImage } from './lib/mosaic.mjs';
 import { decodePng } from './lib/png.mjs';
 import { fullName, selectProjects } from './lib/projects.mjs';
@@ -117,22 +118,38 @@ async function removeStaleLinkCards(outputs) {
   return removed;
 }
 
-async function main() {
-  const auth = resolveToken();
-  if (!auth) {
-    throw new Error(
-      'No GitHub token found. Set GH_STATS_TOKEN or GITHUB_TOKEN, or log in with the GitHub CLI (gh auth login).',
-    );
+/**
+ * Fetches the profile with the first token GitHub accepts. A stats token that
+ * has expired or lost its scopes must not stop the daily update: the next
+ * token takes over, and the run says so.
+ */
+async function fetchWithFallback(tokens) {
+  for (const [index, auth] of tokens.entries()) {
+    console.log(`Fetching GitHub data for ${config.username} (token from ${auth.source})`);
+    try {
+      return await fetchProfile({
+        token: auth.token,
+        login: config.username,
+        featured: config.projects.featured.map((entry) => fullName(entry.repo, config.username)),
+        languages: config.languages,
+      });
+    } catch (error) {
+      const next = tokens[index + 1];
+      if (!error.badToken || !next) throw error;
+      // On GitHub Actions the prefix turns this line into a warning on the run page.
+      const prefix = process.env.GITHUB_ACTIONS === 'true' ? '::warning::' : 'Warning: ';
+      const reason = error.message.replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
+      console.log(
+        `${prefix}${auth.source} could not be used. ${reason}. Using ${next.source} instead; private activity is not counted until ${auth.source} is replaced.`,
+      );
+    }
   }
-  console.log(`Fetching GitHub data for ${config.username} (token from ${auth.source})`);
+  throw new Error('No GitHub token found. Set GH_STATS_TOKEN or GITHUB_TOKEN, or log in with the GitHub CLI (gh auth login).');
+}
 
+async function main() {
   const [profile, mosaic, readme] = await Promise.all([
-    fetchProfile({
-      token: auth.token,
-      login: config.username,
-      featured: config.projects.featured.map((entry) => fullName(entry.repo, config.username)),
-      languages: config.languages,
-    }),
+    fetchWithFallback(resolveTokens()),
     loadMosaic(),
     readFile(path.join(ROOT, 'README.md'), 'utf8').catch(() => null),
   ]);

@@ -23,21 +23,24 @@ const REPO_FIELDS = `
 `;
 
 /**
- * Finds a token. GH_STATS_TOKEN (a personal access token, optional) sees
- * private activity; GITHUB_TOKEN (what Actions provides) sees public data.
- * On a developer machine the GitHub CLI login is used when neither is set.
+ * The tokens to try, best first. GH_STATS_TOKEN (a personal token, optional)
+ * also sees private activity; GITHUB_TOKEN (what Actions provides) sees
+ * public data. On a developer machine the GitHub CLI login is used when no
+ * token is set. The caller moves on to the next token when GitHub rejects one.
  */
-export function resolveToken(env = process.env) {
+export function resolveTokens(env = process.env) {
+  const tokens = [];
   for (const name of ['GH_STATS_TOKEN', 'GITHUB_TOKEN', 'GH_TOKEN']) {
-    if (env[name]) return { token: env[name], source: name };
+    if (env[name] && !tokens.some((entry) => entry.token === env[name])) tokens.push({ token: env[name], source: name });
   }
+  if (tokens.length > 0) return tokens;
   try {
     const token = execFileSync('gh', ['auth', 'token'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-    if (token) return { token, source: 'gh auth token' };
+    if (token) tokens.push({ token, source: 'gh auth token' });
   } catch {
     // The GitHub CLI is not installed or not logged in.
   }
-  return null;
+  return tokens;
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -54,14 +57,18 @@ async function graphql(token, query, variables = {}, { tolerateNotFound = false 
         signal: AbortSignal.timeout(30_000),
       });
       if (response.status === 401) {
-        throw Object.assign(new Error('GitHub rejected the token (401). Check GH_STATS_TOKEN or GITHUB_TOKEN.'), { fatal: true });
+        throw Object.assign(new Error('GitHub rejected the token (HTTP 401). It is invalid, expired or revoked.'), { fatal: true, badToken: true });
       }
       if (!response.ok) throw new Error(`GitHub API responded with HTTP ${response.status}`);
       const payload = await response.json();
       const errors = (payload.errors ?? []).filter((error) => !(tolerateNotFound && error.type === 'NOT_FOUND'));
       if (errors.length) {
+        // A token without the scopes or the access this query needs will not
+        // start working on a retry, but another token may still succeed.
+        const badToken = errors.some((error) => error.type === 'INSUFFICIENT_SCOPES' || error.type === 'FORBIDDEN');
         throw Object.assign(new Error(`GitHub API error: ${errors.map((error) => error.message).join('; ')}`), {
-          fatal: errors.some((error) => error.type === 'NOT_FOUND' || error.type === 'FORBIDDEN'),
+          fatal: badToken || errors.some((error) => error.type === 'NOT_FOUND'),
+          badToken,
         });
       }
       return payload.data;

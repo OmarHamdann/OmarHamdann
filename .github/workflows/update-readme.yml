@@ -24,9 +24,10 @@ jobs:
       # with the runner (it needs version 20 or newer).
       - name: Regenerate the SVGs and README
         env:
-          # The built-in token reads public data. To count private activity
-          # too, add a personal access token as the GH_STATS_TOKEN secret;
-          # when the secret is missing this value is empty and is ignored.
+          # The built-in token reads public data. The GH_STATS_TOKEN secret
+          # (a personal token) also counts private activity. When the secret
+          # is missing, expired or revoked, the run falls back to the
+          # built-in token and prints a warning instead of failing.
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_STATS_TOKEN: ${{ secrets.GH_STATS_TOKEN }}
         run: node scripts/generate-profile.mjs
