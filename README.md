@@ -29,7 +29,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/dark/stats-and-langs.svg">
     <source media="(prefers-color-scheme: light)" srcset="assets/light/stats-and-langs.svg">
-    <img src="assets/dark/stats-and-langs.svg" width="100%" alt="GitHub stats: 4,577 commits, 451 pull requests, 1 issue, 24 stars, 37 public repos. Top languages: JavaScript 35%, TypeScript 16%, HTML 14%, Swift 9%, ColdFusion 8%, Other 18%.">
+    <img src="assets/dark/stats-and-langs.svg" width="100%" alt="GitHub stats: 4,580 commits, 451 pull requests, 1 issue, 24 stars, 37 public repos. Top languages: JavaScript 35%, TypeScript 16%, HTML 14%, Swift 9%, ColdFusion 8%, Other 18%.">
   </picture>
 </p>
 
@@ -37,7 +37,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/dark/streak.svg">
     <source media="(prefers-color-scheme: light)" srcset="assets/light/streak.svg">
-    <img src="assets/dark/streak.svg" width="100%" alt="2,162 contributions in the last year, 4,752 in total. Current streak: 13 days. Longest streak: 541 days.">
+    <img src="assets/dark/streak.svg" width="100%" alt="2,165 contributions in the last year, 4,755 in total. Current streak: 13 days. Longest streak: 541 days.">
   </picture>
 </p>
 
