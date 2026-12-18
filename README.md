@@ -29,7 +29,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/dark/stats-and-langs.svg">
     <source media="(prefers-color-scheme: light)" srcset="assets/light/stats-and-langs.svg">
-    <img src="assets/dark/stats-and-langs.svg" width="100%" alt="GitHub stats: 4,577 commits, 133 pull requests, 0 issues, 24 stars, 37 public repos. Top languages: JavaScript 39%, Swift 20%, HTML 10%, CSS 7%, C# 5%, Other 19%.">
+    <img src="assets/dark/stats-and-langs.svg" width="100%" alt="GitHub stats: 4,577 commits, 451 pull requests, 1 issue, 24 stars, 37 public repos. Top languages: JavaScript 35%, TypeScript 16%, HTML 14%, Swift 9%, ColdFusion 8%, Other 18%.">
   </picture>
 </p>
 
