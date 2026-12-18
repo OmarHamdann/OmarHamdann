@@ -37,7 +37,7 @@
     <source media="(prefers-color-scheme: light) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: light) and (min-width: 921px)" srcset="assets/light/stats-and-langs.svg">
     <source media="(prefers-color-scheme: dark)" srcset="assets/dark/phone/stats-and-langs.svg">
     <source media="(prefers-color-scheme: light)" srcset="assets/light/phone/stats-and-langs.svg">
-    <img src="assets/dark/stats-and-langs.svg" width="100%" alt="GitHub stats: 4,446 commits, 451 pull requests, 1 issue, 24 stars, 36 public repos. Top languages: JavaScript 36%, TypeScript 19%, HTML 14%, Swift 10%, CSS 9%, Other 12%.">
+    <img src="assets/dark/stats-and-langs.svg" width="100%" alt="GitHub stats: 4,447 commits, 451 pull requests, 1 issue, 24 stars, 36 public repos. Top languages: JavaScript 36%, TypeScript 19%, HTML 14%, Swift 10%, CSS 9%, Other 12%.">
   </picture>
 </p>
 
@@ -47,7 +47,7 @@
     <source media="(prefers-color-scheme: light) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: light) and (min-width: 921px)" srcset="assets/light/streak.svg">
     <source media="(prefers-color-scheme: dark)" srcset="assets/dark/phone/streak.svg">
     <source media="(prefers-color-scheme: light)" srcset="assets/light/phone/streak.svg">
-    <img src="assets/dark/streak.svg" width="100%" alt="2,172 contributions in the last year, 4,620 in total. Current streak: 13 days. Longest streak: 191 days.">
+    <img src="assets/dark/streak.svg" width="100%" alt="2,173 contributions in the last year, 4,621 in total. Current streak: 13 days. Longest streak: 191 days.">
   </picture>
 </p>
 
@@ -57,7 +57,7 @@
     <source media="(prefers-color-scheme: light) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: light) and (min-width: 921px)" srcset="assets/light/years-and-weekdays.svg">
     <source media="(prefers-color-scheme: dark)" srcset="assets/dark/phone/years-and-weekdays.svg">
     <source media="(prefers-color-scheme: light)" srcset="assets/light/phone/years-and-weekdays.svg">
-    <img src="assets/dark/years-and-weekdays.svg" width="100%" alt="Contributions per year: 2021: 200, 2022: 1,493, 2023: 258, 2024: 297, 2025: 220, 2026: 2,152 (2026 so far). By day of the week since 2021: Sunday 826, Monday 789, Tuesday 792, Wednesday 823, Thursday 705, Friday 293, Saturday 392. Busiest: Sunday.">
+    <img src="assets/dark/years-and-weekdays.svg" width="100%" alt="Contributions per year: 2021: 200, 2022: 1,493, 2023: 258, 2024: 297, 2025: 220, 2026: 2,153 (2026 so far). By day of the week since 2021: Sunday 826, Monday 789, Tuesday 792, Wednesday 823, Thursday 705, Friday 294, Saturday 392. Busiest: Sunday.">
   </picture>
 </p>
 
