@@ -1,10 +1,15 @@
 // stats-and-langs.svg: two panels side by side. Left, five headline counts,
 // each with a meter of stacked squares. Right, a 10 x 10 waffle of languages
 // where every square is one percent.
+//
+// On a loop: both commands are typed, the meters stack up row by row and each
+// count lands on top of its meter, the waffle fills two squares at a time
+// with every language named as its first square lights, and after the hold
+// both panels are cleared. The empty squares never leave.
 
 import { WIDTH } from '../theme.mjs';
 import { distinctColors } from '../color.mjs';
-import { HEADER_HEIGHT, esc, formatCount, header, panel, square, squaresPath, svgDocument, text } from '../svg.mjs';
+import { HEADER_HEIGHT, esc, formatCount, header, n, panel, square, squaresPath, svgDocument, text, turn, typed } from '../svg.mjs';
 
 const PANEL_GAP = 16;
 const PANEL_WIDTH = (WIDTH - PANEL_GAP) / 2;
@@ -12,6 +17,12 @@ const HEIGHT = 254;
 
 const METER = { rows: 9, columns: 2, cell: 10, pitch: 13 };
 const WAFFLE = { cell: 12, pitch: 15, radius: 2.5 };
+
+const COMMANDS = { stats: 'git shortlog -sn', languages: 'github-linguist --breakdown' };
+const CYCLE = 17000;
+const CLEAR = CYCLE - 1300;
+const ROW_EVERY = 85; // ms between meter rows
+const PAIR_EVERY = 18; // ms between pairs of waffle squares
 
 /**
  * How many of the meter's rows a value lights. The five counts differ by
@@ -30,6 +41,7 @@ function statsPanel(theme, x, stats) {
   const meterTop = HEADER_HEIGHT + 46;
   const meterBottom = meterTop + METER.rows * METER.pitch - (METER.pitch - METER.cell);
   const litByRow = Array.from({ length: METER.rows }, () => []);
+  const tops = new Set(); // meter heights in use, in rows
   let track = '';
   let labels = '';
 
@@ -47,6 +59,8 @@ function statsPanel(theme, x, stats) {
         if (row < lit) litByRow[row].push(square(cellX, cellY, METER.cell, theme.meter));
       }
     }
+    // The count lands when the top row of its meter has lit.
+    tops.add(lit);
     labels +=
       text(formatCount(stat.value), {
         x: center,
@@ -55,27 +69,54 @@ function statsPanel(theme, x, stats) {
         weight: 600,
         fill: theme.ink,
         anchor: 'middle',
+        attrs: `class="v${lit}" style="transform-origin:${n(center)}px ${n(meterTop - 18)}px"`,
       }) + text(esc(stat.label), { x: center, y: meterBottom + 20, size: 12, fill: theme.muted, anchor: 'middle' });
   });
 
-  const lit = litByRow
-    .map((cells, row) => (cells.length ? `<g class="r" style="animation-delay:${200 + row * 70}ms">${cells.join('')}</g>` : ''))
-    .join('');
+  const lit = litByRow.map((cells, row) => (cells.length ? `<g class="r${row}">${cells.join('')}</g>` : '')).join('');
 
-  return (
-    panel(theme, { x, w: PANEL_WIDTH, h: HEIGHT }) +
-    header(theme, { x, w: PANEL_WIDTH, title: 'stats', command: 'git shortlog -sn' }) +
-    track +
-    lit +
-    labels +
-    text('Meter heights use a log scale', {
-      x: x + PANEL_WIDTH / 2,
-      y: HEIGHT - 14,
-      size: 10.5,
-      fill: theme.faint,
-      anchor: 'middle',
-    })
-  );
+  const head = header(theme, { x, w: PANEL_WIDTH, title: 'stats', command: COMMANDS.stats, cycle: CYCLE, key: 'a' });
+  const start = typed(COMMANDS.stats);
+  const css =
+    head.css +
+    litByRow
+      .map((cells, row) =>
+        cells.length
+          ? turn(`r${row}`, CYCLE, { show: start + row * ROW_EVERY, enter: 260, hide: CLEAR + (METER.rows - 1 - row) * 35, exit: 140 })
+          : '',
+      )
+      .join('') +
+    [...tops]
+      .sort((a, b) => a - b)
+      .map((rows) =>
+        turn(`v${rows}`, CYCLE, {
+          show: start + rows * ROW_EVERY + 60,
+          enter: 320,
+          hide: CLEAR,
+          exit: 160,
+          off: 'opacity:0;transform:translateY(5px) scale(.9)',
+          on: 'opacity:1;transform:none',
+          ease: 'cubic-bezier(.2,.8,.3,1.3)',
+        }),
+      )
+      .join('');
+
+  return {
+    css,
+    body:
+      panel(theme, { x, w: PANEL_WIDTH, h: HEIGHT }) +
+      head.body +
+      track +
+      lit +
+      labels +
+      text('Meter heights use a log scale', {
+        x: x + PANEL_WIDTH / 2,
+        y: HEIGHT - 14,
+        size: 10.5,
+        fill: theme.faint,
+        anchor: 'middle',
+      }),
+  };
 }
 
 /** Which language owns each of the 100 squares, row by row. */
@@ -106,15 +147,16 @@ function languagesPanel(theme, x, languages, note) {
   const grid =
     `<path d="${squaresPath(Array.from({ length: 100 }, (_, index) => position(index)), WAFFLE.cell, WAFFLE.radius)}" ` +
     `fill="${theme.cells[0]}" stroke="${theme.cells[0]}" stroke-width="${2 * WAFFLE.radius}" stroke-linejoin="round"/>`;
-  const waffle = waffleOwners(languages)
-    .map((owner) => languages[owner])
-    .map((language, index) =>
-      square(...position(index), WAFFLE.cell, language.color, {
-        rx: WAFFLE.radius,
-        attrs: `class="w" style="animation-delay:${200 + index * 9}ms"`,
-      }),
-    )
-    .join('');
+  const owners = waffleOwners(languages);
+  const pairs = Math.ceil(owners.length / 2);
+  const waffle = Array.from({ length: pairs }, (_, pair) =>
+    `<g class="w${pair}">` +
+    owners
+      .slice(pair * 2, pair * 2 + 2)
+      .map((owner, offset) => square(...position(pair * 2 + offset), WAFFLE.cell, languages[owner].color, { rx: WAFFLE.radius }))
+      .join('') +
+    '</g>',
+  ).join('');
 
   const legendLeft = left + size + 28;
   const legendRight = x + PANEL_WIDTH - 20;
@@ -124,21 +166,41 @@ function languagesPanel(theme, x, languages, note) {
     .map((language, index) => {
       const baseline = firstBaseline + index * leading;
       return (
+        `<g class="l${index}">` +
         square(legendLeft, baseline - 9.5, 10, language.color) +
         text(esc(language.name), { x: legendLeft + 18, y: baseline, size: 13, fill: theme.ink }) +
-        text(`${language.percent}%`, { x: legendRight, y: baseline, size: 13, weight: 500, fill: theme.muted, anchor: 'end' })
+        text(`${language.percent}%`, { x: legendRight, y: baseline, size: 13, weight: 500, fill: theme.muted, anchor: 'end' }) +
+        '</g>'
       );
     })
     .join('');
 
-  return (
-    panel(theme, { x, w: PANEL_WIDTH, h: HEIGHT }) +
-    header(theme, { x, w: PANEL_WIDTH, title: 'languages', command: 'github-linguist --breakdown' }) +
-    grid +
-    waffle +
-    legend +
-    text(esc(note), { x: x + PANEL_WIDTH / 2, y: HEIGHT - 14, size: 10.5, fill: theme.faint, anchor: 'middle' })
-  );
+  const head = header(theme, { x, w: PANEL_WIDTH, title: 'languages', command: COMMANDS.languages, cycle: CYCLE, key: 'b' });
+  const start = typed(COMMANDS.languages);
+  const css =
+    head.css +
+    Array.from({ length: pairs }, (_, pair) =>
+      turn(`w${pair}`, CYCLE, { show: start + pair * PAIR_EVERY, enter: 220, hide: CLEAR + pair * 6, exit: 140 }),
+    ).join('') +
+    languages
+      .map((language, index) => {
+        // A language is named when its first square lights.
+        const firstSquare = owners.indexOf(index);
+        const show = start + (firstSquare === -1 ? pairs : Math.floor(firstSquare / 2)) * PAIR_EVERY;
+        return turn(`l${index}`, CYCLE, { show, enter: 300, hide: CLEAR + index * 40, exit: 160, off: 'opacity:0;transform:translateX(-6px)', on: 'opacity:1;transform:none' });
+      })
+      .join('');
+
+  return {
+    css,
+    body:
+      panel(theme, { x, w: PANEL_WIDTH, h: HEIGHT }) +
+      head.body +
+      grid +
+      waffle +
+      legend +
+      text(esc(note), { x: x + PANEL_WIDTH / 2, y: HEIGHT - 14, size: 10.5, fill: theme.faint, anchor: 'middle' }),
+  };
 }
 
 export function renderStatsAndLanguages(theme, { stats, languages, languageNote }) {
@@ -150,9 +212,8 @@ export function renderStatsAndLanguages(theme, { stats, languages, languageNote 
     { ...theme.chart, touches: (a, b) => touching.has(`${Math.min(a, b)},${Math.max(a, b)}`) },
   );
   const colored = languages.map((language, index) => ({ ...language, color: fitted[index] }));
-  const css =
-    '.r{animation:r .4s ease-out both}@keyframes r{from{opacity:0}}' +
-    '.w{animation:w .35s ease-out both}@keyframes w{from{opacity:0}}';
+  const left = statsPanel(theme, 0, stats);
+  const right = languagesPanel(theme, PANEL_WIDTH + PANEL_GAP, colored, languageNote);
 
   return svgDocument({
     width: WIDTH,
@@ -161,7 +222,7 @@ export function renderStatsAndLanguages(theme, { stats, languages, languageNote 
     desc:
       `${stats.map((stat) => `${stat.label}: ${formatCount(stat.value)}`).join(', ')}. ` +
       `Languages: ${colored.map((language) => `${language.name} ${language.percent}%`).join(', ')}.`,
-    css,
-    body: statsPanel(theme, 0, stats) + languagesPanel(theme, PANEL_WIDTH + PANEL_GAP, colored, languageNote),
+    css: left.css + right.css,
+    body: left.body + right.body,
   });
 }

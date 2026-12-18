@@ -1,5 +1,8 @@
 // about.svg: the career timeline drawn as a commit graph. Refs and short
 // hashes sit left of the lane, the milestone title and description right of it.
+//
+// On a loop: `git log --graph` is typed, the commits print one after another
+// while the lane grows down to meet them, the log holds, and it is cleared.
 
 import { WIDTH } from '../theme.mjs';
 import {
@@ -12,6 +15,8 @@ import {
   shortHash,
   svgDocument,
   text,
+  turn,
+  typed,
   wrapText,
 } from '../svg.mjs';
 
@@ -21,6 +26,11 @@ const TEXT_X = 186;
 const NODE = 12;
 const BODY_SIZE = 13;
 const BODY_LEADING = 19;
+
+const COMMAND = 'git log --graph';
+const CYCLE = 23000;
+const BETWEEN_COMMITS = 420; // ms from one commit printing to the next
+const CLEAR = CYCLE - 1300;
 
 // Newer commits burn brighter, like recent days on a contribution graph.
 const nodeLevel = (index) => [4, 3, 2][index] ?? 2;
@@ -38,8 +48,7 @@ export function renderAbout(theme, { timeline }) {
   const last = rows[rows.length - 1];
   const laneLength = last.y - first.y;
 
-  const refs = rows
-    .map((row) => {
+  const refs = rows.map((row) => {
       const isHead = /\bHEAD\b/.test(row.ref);
       let ref;
       if (isHead) {
@@ -74,25 +83,25 @@ export function renderAbout(theme, { timeline }) {
         mono: true,
       });
       return ref + hash;
-    })
-    .join('');
+    });
 
-  const copy = rows
-    .map(
-      (row) =>
-        text(esc(row.title), { x: TEXT_X, y: row.y + 5, size: 15, weight: 600, fill: theme.ink }) +
-        row.lines
-          .map((line, index) =>
-            text(esc(line), {
-              x: TEXT_X,
-              y: row.y + 28 + index * BODY_LEADING,
-              size: BODY_SIZE,
-              fill: theme.muted,
-            }),
-          )
-          .join(''),
-    )
-    .join('');
+  const copy = rows.map(
+    (row) =>
+      text(esc(row.title), { x: TEXT_X, y: row.y + 5, size: 15, weight: 600, fill: theme.ink }) +
+      row.lines
+        .map((line, index) =>
+          text(esc(line), {
+            x: TEXT_X,
+            y: row.y + 28 + index * BODY_LEADING,
+            size: BODY_SIZE,
+            fill: theme.muted,
+          }),
+        )
+        .join(''),
+  );
+
+  // One group per commit, so its ref, hash, title and text print together.
+  const lines = rows.map((row, index) => `<g class="c${index}">${refs[index]}${copy[index]}</g>`).join('');
 
   const lane = `<line class="lane" x1="${LANE_X}" y1="${n(first.y)}" x2="${LANE_X}" y2="${n(last.y)}" stroke="${theme.line}" stroke-width="2" stroke-dasharray="${n(laneLength)}"/>`;
 
@@ -101,18 +110,45 @@ export function renderAbout(theme, { timeline }) {
     .map((row) => {
       const origin = `transform-origin:${LANE_X}px ${n(row.y)}px`;
       return (
-        `<rect class="node" style="${origin};animation-delay:${200 + row.index * 180}ms" x="${n(LANE_X - NODE / 2)}" y="${n(row.y - NODE / 2)}" width="${NODE}" height="${NODE}" rx="3" ` +
+        `<rect class="k${row.index}" style="${origin}" x="${n(LANE_X - NODE / 2)}" y="${n(row.y - NODE / 2)}" width="${NODE}" height="${NODE}" rx="3" ` +
         `fill="${theme.cells[nodeLevel(row.index)]}" stroke="${theme.canvas}" stroke-width="3" paint-order="stroke"/>`
       );
     })
     .join('');
 
-  const pulse = `<rect class="pulse" style="transform-origin:${LANE_X}px ${n(first.y)}px" x="${n(LANE_X - 11)}" y="${n(first.y - 11)}" width="22" height="22" rx="6" stroke="${theme.accent}" stroke-width="1.5" opacity="0"/>`;
+  // While the log holds, HEAD pulses and a spark climbs the lane toward it,
+  // from the first commit to the newest. Both exist only in motion.
+  const live =
+    '<g class="live" opacity="0">' +
+    `<rect class="spark" x="${n(LANE_X - 2.5)}" y="${n(last.y - 2.5)}" width="5" height="5" rx="1.5" fill="${theme.accent}"/>` +
+    `<rect class="pulse" style="transform-origin:${LANE_X}px ${n(first.y)}px" x="${n(LANE_X - 11)}" y="${n(first.y - 11)}" width="22" height="22" rx="6" stroke="${theme.accent}" stroke-width="1.5"/>` +
+    '</g>';
 
+  const start = typed(COMMAND);
+  const printed = (index) => start + index * BETWEEN_COMMITS;
+  const settled = printed(rows.length - 1) + 500;
   const css =
-    `.lane{animation:lane .9s ease-out both}@keyframes lane{from{stroke-dashoffset:${n(laneLength)}}}` +
-    '.node{animation:node .5s cubic-bezier(.2,.8,.3,1.3) both}@keyframes node{from{opacity:0;transform:scale(.2)}}' +
-    '.pulse{animation:pulse 2.8s ease-out 1.2s infinite}@keyframes pulse{0%{opacity:.8;transform:scale(.55)}70%,100%{opacity:0;transform:scale(1.2)}}';
+    turn('lane', CYCLE, {
+      show: start,
+      enter: settled - start - 200,
+      hide: CLEAR,
+      exit: 320,
+      off: `stroke-dashoffset:${n(laneLength)}`,
+      on: 'stroke-dashoffset:0',
+      ease: 'linear',
+    }) +
+    rows
+      .map((row) => {
+        const moment = { show: printed(row.index), hide: CLEAR + row.index * 80, exit: 180 };
+        return (
+          turn(`c${row.index}`, CYCLE, { ...moment, enter: 380, off: 'opacity:0;transform:translateX(-8px)', on: 'opacity:1;transform:none' }) +
+          turn(`k${row.index}`, CYCLE, { ...moment, enter: 480, off: 'opacity:0;transform:scale(.2)', on: 'opacity:1;transform:scale(1)', ease: 'cubic-bezier(.2,.8,.3,1.3)' })
+        );
+      })
+      .join('') +
+    turn('live', CYCLE, { show: settled + 300, enter: 500, hide: CLEAR - 400, exit: 300 }) +
+    '.pulse{animation:pulse 2.8s ease-out infinite}@keyframes pulse{0%{opacity:.8;transform:scale(.55)}70%,100%{opacity:0;transform:scale(1.2)}}' +
+    `.spark{animation:spark 5.2s cubic-bezier(.45,0,.3,1) infinite}@keyframes spark{0%{opacity:0;transform:none}8%,62%{opacity:.95}70%,to{opacity:0;transform:translateY(${n(-laneLength)}px)}}`;
 
   const defs = theme.glow
     ? '<filter id="glow" x="-200%" y="-20%" width="500%" height="140%" color-interpolation-filters="sRGB">' +
@@ -121,21 +157,21 @@ export function renderAbout(theme, { timeline }) {
       '<feMerge><feMergeNode in="halo"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
     : '';
 
+  const head = header(theme, { w: WIDTH, title: 'about', command: COMMAND, cycle: CYCLE });
   const body =
     panel(theme, { w: WIDTH, h: height }) +
-    header(theme, { w: WIDTH, title: 'about', command: 'git log --graph' }) +
+    head.body +
     lane +
+    live +
     `<g${theme.glow ? ' filter="url(#glow)"' : ''}>${nodes}</g>` +
-    pulse +
-    refs +
-    copy;
+    lines;
 
   return svgDocument({
     width: WIDTH,
     height,
     title: 'About: career timeline as a commit graph',
     desc: rows.map((row) => `${row.ref}: ${row.title}. ${row.body}.`).join(' '),
-    css,
+    css: head.css + css,
     defs,
     body,
   });

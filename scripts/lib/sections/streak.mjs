@@ -1,8 +1,13 @@
-// streak.svg: the last year of contributions as a heatmap, with a slow
-// highlight that travels across the weeks, and three counters beside it.
+// streak.svg: the last year of contributions as a heatmap, with three
+// counters beside it.
+//
+// On a loop: the command is typed, the year fills in week by week from the
+// left and the counters land, then the grid holds while a slow highlight
+// travels across the weeks and the days of the current streak breathe, and
+// the year is swept clean again. The empty squares never leave.
 
 import { WIDTH } from '../theme.mjs';
-import { HEADER_HEIGHT, formatCount, header, n, panel, square, squaresPath, svgDocument, text, textWidth } from '../svg.mjs';
+import { HEADER_HEIGHT, formatCount, header, n, panel, square, squaresPath, svgDocument, text, textWidth, turn, typed } from '../svg.mjs';
 
 const CELL = 10;
 const PITCH = 12;
@@ -12,6 +17,12 @@ const GRID_TOP = HEADER_HEIGHT + 32;
 const HEIGHT = 198;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAY_LABELS = { 1: 'Mon', 3: 'Wed', 5: 'Fri' };
+
+const COMMAND = 'git log --since="1 year ago"';
+const WAVE = 7000; // one pass of the highlight, with its pause
+const CYCLE = 3 * WAVE; // the highlight fits the hold twice
+const CLEAR = CYCLE - 1300;
+const WEEK_EVERY = 28; // ms between weeks while the year fills in
 
 const plural = (count, unit) => `${unit}${count === 1 ? '' : 's'}`;
 
@@ -25,30 +36,47 @@ export function renderStreak(theme, { calendar, streak }) {
   const gridRight = GRID_LEFT + weeks.length * PITCH - (PITCH - CELL);
   const gridBottom = GRID_TOP + 7 * PITCH - (PITCH - CELL);
 
-  // Cells grouped by level: five paths draw the whole year.
-  const byLevel = [[], [], [], [], []];
-  const columns = weeks.map((week, column) =>
-    week.map((day) => {
-      const cell = [GRID_LEFT + column * PITCH, GRID_TOP + day.weekday * PITCH];
-      byLevel[day.level].push(cell);
-      return cell;
-    }),
-  );
-  const cells = byLevel
-    .map((group, level) =>
-      group.length
-        ? `<path d="${squaresPath(group, CELL, RADIUS)}" fill="${theme.cells[level]}" stroke="${theme.cells[level]}"/>`
-        : '',
-    )
+  // The empty year is one path that never moves. Every week then lays its
+  // active days over it, one path per level.
+  const place = (column, day) => [GRID_LEFT + column * PITCH, GRID_TOP + day.weekday * PITCH];
+  const columns = weeks.map((week, column) => week.map((day) => place(column, day)));
+  const empty = `<path d="${squaresPath(columns.flat(), CELL, RADIUS)}" fill="${theme.cells[0]}" stroke="${theme.cells[0]}"/>`;
+  const activeWeeks = [];
+  const cells = weeks
+    .map((week, column) => {
+      const paths = [1, 2, 3, 4]
+        .map((level) => {
+          const days = week.filter((day) => day.level === level).map((day) => place(column, day));
+          return days.length
+            ? `<path d="${squaresPath(days, CELL, RADIUS)}" fill="${theme.cells[level]}" stroke="${theme.cells[level]}"/>`
+            : '';
+        })
+        .join('');
+      if (!paths) return '';
+      activeWeeks.push(column);
+      return `<g class="w${column}">${paths}</g>`;
+    })
     .join('');
 
-  // The highlight: one translucent copy of each week, pulsed in turn.
-  const shimmer = columns
-    .map(
-      (column, index) =>
-        `<path class="s" style="animation-delay:${index * 70}ms" d="${squaresPath(column, CELL, RADIUS)}" opacity="0"/>`,
-    )
-    .join('');
+  // The highlight: one translucent copy of each week, pulsed in turn. It runs
+  // on its own clock, and its group lets it show only while the year holds.
+  const firstWave = 5500;
+  const shimmer =
+    '<g class="hold" opacity="0">' +
+    columns
+      .map(
+        (column, index) =>
+          `<path class="s" style="animation-delay:${firstWave + index * 70}ms" d="${squaresPath(column, CELL, RADIUS)}" opacity="0"/>`,
+      )
+      .join('') +
+    '</g>';
+
+  // The days of the current streak breathe while the year holds.
+  const inStreak = (day) => streak.current.days > 0 && day.date >= streak.current.start && day.date <= streak.current.end;
+  const streakDays = weeks.flatMap((week, column) => week.filter(inStreak).map((day) => place(column, day)));
+  const breath = streakDays.length
+    ? `<g class="live" opacity="0"><path class="now" d="${squaresPath(streakDays, CELL, RADIUS)}" fill="${theme.iconAccent.hi}" stroke="${theme.iconAccent.hi}"/></g>`
+    : '';
 
   // Month names sit over the first week that starts in that month.
   let lastLabelColumn = -4;
@@ -99,23 +127,47 @@ export function renderStreak(theme, { calendar, streak }) {
         `<tspan font-size="20" font-weight="600" fill="${theme.ink}">${counter.value}</tspan>` +
         (counter.unit ? `<tspan dx="5" font-size="12" fill="${theme.muted}">${counter.unit}</tspan>` : '');
       return (
+        `<g class="q${index}">` +
         text(value, { x: counterLeft, y: baseline, size: 12, fill: theme.muted }) +
-        text(counter.label, { x: counterLeft, y: baseline + 16, size: 11.5, fill: theme.muted })
+        text(counter.label, { x: counterLeft, y: baseline + 16, size: 11.5, fill: theme.muted }) +
+        '</g>'
       );
     })
     .join('');
   const divider = `<line x1="${n(gridRight + 13.5)}" y1="${HEADER_HEIGHT + 18}" x2="${n(gridRight + 13.5)}" y2="${HEIGHT - 18}" stroke="${theme.rule}"/>`;
 
+  const head = header(theme, { w: WIDTH, title: 'streak', command: COMMAND, cycle: CYCLE });
+  const start = typed(COMMAND);
+  const filled = start + weeks.length * WEEK_EVERY;
   const css =
-    `.s{fill:${theme.shimmer};stroke:${theme.shimmer};animation:s 7s linear infinite}` +
-    `@keyframes s{0%,16%,100%{opacity:0}8%{opacity:${theme.shimmerPeak}}}`;
+    head.css +
+    activeWeeks
+      .map((column) => turn(`w${column}`, CYCLE, { show: start + column * WEEK_EVERY, enter: 280, hide: CLEAR + column * 7, exit: 150 }))
+      .join('') +
+    [0, 1, 2]
+      .map((index) =>
+        turn(`q${index}`, CYCLE, {
+          show: filled - 500 + index * 170,
+          enter: 340,
+          hide: CLEAR + index * 60,
+          exit: 160,
+          off: 'opacity:0;transform:translateX(-6px)',
+          on: 'opacity:1;transform:none',
+        }),
+      )
+      .join('') +
+    turn('hold', CYCLE, { show: firstWave - 500, enter: 300, hide: CLEAR - 1700, exit: 300 }) +
+    `.s{fill:${theme.shimmer};stroke:${theme.shimmer};animation:s ${WAVE}ms linear infinite}` +
+    `@keyframes s{0%,16%,100%{opacity:0}8%{opacity:${theme.shimmerPeak}}}` +
+    turn('live', CYCLE, { show: filled + 200, enter: 600, hide: CLEAR - 300, exit: 250 }) +
+    '.now{animation:now 2.6s ease-in-out infinite}@keyframes now{0%,100%{opacity:0}50%{opacity:.7}}';
 
   const body =
     panel(theme, { w: WIDTH, h: HEIGHT }) +
-    header(theme, { w: WIDTH, title: 'streak', command: 'git log --since="1 year ago"' }) +
+    head.body +
     monthLabels +
     dayLabels +
-    `<g stroke-width="${2 * RADIUS}" stroke-linejoin="round">${cells}${shimmer}</g>` +
+    `<g stroke-width="${2 * RADIUS}" stroke-linejoin="round">${empty}${cells}${breath}${shimmer}</g>` +
     footer +
     divider +
     counters;

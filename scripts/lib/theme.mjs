@@ -29,6 +29,8 @@ export const THEMES = {
     // Language colors: the lightness range that reads on this canvas, and
     // which way a color moves when it sits too close to another one.
     chart: { band: [0.5, 0.9], prefer: 1 },
+    // Brand colors of the stack marks: dark ones are lifted until they read here.
+    markBand: [0.62, 1],
     shimmer: '#ffffff',
     shimmerPeak: 0.22,
     glow: true,
@@ -51,6 +53,8 @@ export const THEMES = {
     iconNeutral: { dim: '#afb8c1', main: '#6e7781', hi: '#24292f' },
     otherSwatch: '#8c959f',
     chart: { band: [0.42, 0.84], prefer: -1 },
+    // Pale brand colors are deepened until they read on white.
+    markBand: [0, 0.7],
     shimmer: '#ffffff',
     shimmerPeak: 0.45,
     glow: false,

@@ -4,37 +4,74 @@
 // closes the page.
 
 import { WIDTH } from '../theme.mjs';
-import { MONO, esc, monoWidth, n, panel, square, svgDocument } from '../svg.mjs';
-import { iconCard } from './stack.mjs';
+import { MONO, esc, monoWidth, n, panel, share, square, svgDocument, text, turn } from '../svg.mjs';
+import { SQUARES, boardDef, markExtent, markParts } from '../marks.mjs';
 
 const CARD_GAP = 10;
-export const LINK_CARD_HEIGHT = 92;
+export const LINK_CARD_HEIGHT = 104;
+const LINK = { pitch: 3, top: 13, labelGap: 9, labelSize: 12.5 };
+const LINK_CYCLE = 16000;
+const LINK_RIPPLES = [5500, 10500]; // when the row's two ripples set off
+const LINK_BUMP = 520;
 
 /**
  * One contact card. The README sets the cards side by side with no space
  * between the images, each `100 / count` percent wide, so the gutters are
  * drawn inside the slices: card `index` is shifted right far enough that the
  * first card starts at the left edge of the row and the last ends at the right.
+ *
+ * Each card is its own file with its own clock; they load together, so the
+ * marks light up along the row one after another, hold while a ripple passes
+ * from card to card, and go dark for a beat. The label stays readable.
  */
 export function renderLinkCard(theme, { link, index, count }) {
   const sliceWidth = WIDTH / count;
   const cardWidth = (WIDTH - (count - 1) * CARD_GAP) / count;
-  const body = iconCard(theme, {
-    x: (index * CARD_GAP) / count,
-    y: 0,
-    width: cardWidth,
-    height: LINK_CARD_HEIGHT,
-    iconName: link.icon,
-    label: link.label,
-    tones: theme.iconAccent,
-    fill: theme.canvas,
-    radius: 10,
-  });
+  const x = (index * CARD_GAP) / count;
+  const board = markExtent(LINK.pitch);
+  const centerX = x + cardWidth / 2;
+  const centerY = LINK.top + board / 2;
+  const parts = markParts(theme, link.icon, { pitch: LINK.pitch, fallback: link.label });
+
+  // The second pass of the ripple shares the first one's keyframes.
+  const first = LINK_RIPPLES[0] + index * 130;
+  const second = LINK_RIPPLES[1] - LINK_RIPPLES[0];
+  const css =
+    turn('m', LINK_CYCLE, {
+      show: 300 + index * 160,
+      enter: 420,
+      hide: LINK_CYCLE - 1100 + index * 60,
+      exit: 180,
+      off: 'opacity:0;transform:scale(.4)',
+      on: 'opacity:1;transform:none',
+      ease: 'cubic-bezier(.2,.8,.3,1.3)',
+    }) +
+    `.rp{animation:rp ${LINK_CYCLE}ms ease-in-out ${first}ms infinite}` +
+    `@keyframes rp{0%,${share(LINK_BUMP, LINK_CYCLE)},${share(second, LINK_CYCLE)},${share(second + LINK_BUMP, LINK_CYCLE)},to{transform:none}` +
+    `${share(LINK_BUMP * 0.4, LINK_CYCLE)},${share(second + LINK_BUMP * 0.4, LINK_CYCLE)}{transform:scale(1.14)}}`;
+
+  const body =
+    `<rect x="${n(x + 0.5)}" y=".5" width="${n(cardWidth - 1)}" height="${LINK_CARD_HEIGHT - 1}" rx="10" fill="${theme.canvas}" stroke="${theme.line}"/>` +
+    `<g transform="translate(${n(centerX)} ${n(centerY)})" ${SQUARES}>` +
+    parts.board +
+    `<g class="m"><g class="rp">${parts.lit}</g></g>` +
+    '</g>' +
+    text(esc(link.label), {
+      x: centerX,
+      y: LINK.top + board + LINK.labelGap + LINK.labelSize * 0.82,
+      size: LINK.labelSize,
+      weight: 600,
+      fill: theme.ink,
+      anchor: 'middle',
+    });
+
   return svgDocument({
     width: sliceWidth,
     height: LINK_CARD_HEIGHT,
     title: link.label,
     desc: `Link to ${link.label}.`,
+    css,
+    defs: boardDef(theme),
     body,
   });
 }

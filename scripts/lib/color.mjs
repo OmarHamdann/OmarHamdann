@@ -4,6 +4,10 @@
 // already placed and moved in lightness, keeping its hue, until neighbors can
 // be told apart, also by readers with a red-green color vision deficiency.
 //
+// The stack marks use the same move on their own: a brand color that is too
+// dark for the dark canvas, or too pale for the light one, is brought into a
+// lightness band and keeps its hue.
+//
 // Distances are Euclidean in OKLab, times 100.
 
 const MIN_DISTANCE = 15; // between any two colors, full color vision
@@ -76,6 +80,19 @@ function withLightness([, a, b], lightness) {
     if (inGamut(linear)) return linear;
   }
   return oklabToLinear([lightness, 0, 0]);
+}
+
+/**
+ * The color moved into a lightness band (OKLab L), keeping its hue. A color
+ * that is already inside the band comes back as it is; so does anything that
+ * is not a hex color.
+ */
+export function fitLightness(color, [low, high]) {
+  const linear = parseHex(color);
+  if (!linear) return color;
+  const lab = linearToOklab(linear);
+  const lightness = Math.min(high, Math.max(low, lab[0]));
+  return lightness === lab[0] ? color : formatHex(withLightness(lab, lightness));
 }
 
 const distance = (p, q) => 100 * Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);

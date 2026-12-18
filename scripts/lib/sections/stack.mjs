@@ -1,110 +1,155 @@
-// stack.svg: one balanced grid of technology cards. Icon color says which
-// group a card belongs to (see the legend row), so the grid stays even
-// whatever the group sizes are.
+// stack.svg: every technology as a small board of squares with its mark lit
+// on it. The group the profile leads with is set as one row of larger
+// boards; the others follow in rows of ten.
+//
+// On a loop: the command is typed, the marks light up one after another in
+// reading order and the count lands, the grid holds while a ripple runs
+// through it twice, and the marks go dark again. The boards and the group
+// names never leave.
 
 import { WIDTH } from '../theme.mjs';
-import { HEADER_HEIGHT, esc, header, n, panel, square, svgDocument, text, textWidth, wrapText } from '../svg.mjs';
-import { drawIcon, iconExtent } from '../glyphs.mjs';
+import { HEADER_HEIGHT, esc, fitText, header, n, panel, share, svgDocument, text, textWidth, turn, typed } from '../svg.mjs';
+import { SQUARES, boardDef, markExtent, markParts } from '../marks.mjs';
 
-const COLUMNS = 6;
 const SIDE = 20;
-const GAP = 10;
-const CARD_HEIGHT = 100;
-// Whole-pixel pitch keeps the icon tiles crisp on standard-density screens.
-const ICON = { pitch: 5, size: 4.2, radius: 1 };
-const ICON_TOP = 16;
-const LABEL_SIZE = 12.5;
-const LABEL_LEADING = 15;
+const BOTTOM = 18;
+// How a group is set. `size: 'large'` in the config picks the first one.
+// Whole-pixel pitches keep the squares even on standard-density screens.
+const SIZES = {
+  large: { columns: 8, pitch: 4, label: 11.5, leading: 14.5 },
+  regular: { columns: 10, pitch: 3, label: 10.5, leading: 13 },
+};
+const LABEL_WEIGHT = 500;
+const LABEL_GAP = 8; // from a board to its label
+const LABEL_CLEARANCE = 4; // the least space between two neighboring labels
+const ROW_GAP = 16; // from a label to the next row of boards
+const CAPTION = { size: 12.5, above: 27, below: 14 };
 
-/**
- * A card with a pixel icon over a centered label of one or two lines. Shared
- * by the stack grid and the footer link cards. The label block is centered in
- * the space under the icon, whatever the card height.
- */
-export function iconCard(theme, { x, y, width, height, iconName, label, tones, fill, radius = 8, iconClass = '', iconStyle = '' }) {
-  const extent = iconExtent(iconName, ICON.pitch, ICON.size);
-  const iconX = x + (width - extent.width) / 2;
-  const iconY = y + ICON_TOP;
-  const lines = wrapText(label, { maxWidth: width - 14, size: LABEL_SIZE, weight: 600, maxLines: 2 });
-  const labelTop = iconY + extent.height;
-  const labelMiddle = labelTop + (y + height - labelTop) / 2 - 1;
-  const firstBaseline = labelMiddle - ((lines.length - 1) * LABEL_LEADING) / 2 + LABEL_SIZE * 0.35;
-  const origin = `transform-origin:${n(iconX + extent.width / 2)}px ${n(iconY + extent.height / 2)}px`;
-  return (
-    `<rect x="${n(x + 0.5)}" y="${n(y + 0.5)}" width="${n(width - 1)}" height="${n(height - 1)}" rx="${radius}" fill="${fill}" stroke="${theme.line}"/>` +
-    `<g${iconClass ? ` class="${iconClass}" style="${origin};${iconStyle}"` : ''}>` +
-    drawIcon(iconName, { x: iconX, y: iconY, ...ICON, tones }) +
-    '</g>' +
-    lines
-      .map((line, index) =>
-        text(esc(line), {
-          x: x + width / 2,
-          y: firstBaseline + index * LABEL_LEADING,
-          size: LABEL_SIZE,
-          weight: 600,
-          fill: theme.ink,
-          anchor: 'middle',
-        }),
-      )
-      .join('')
-  );
+const COMMAND = 'ls ~/stack | wc -l';
+const CYCLE = 19000;
+const CLEAR = CYCLE - 1300;
+const MARK_EVERY = 40; // ms between marks while the grid builds
+const RIPPLES = [6500, 11500]; // when the two ripples set off, both inside the hold
+const RIPPLE_TRAVEL = { across: 800, down: 700 }; // ms a ripple takes to cross the grid
+const BUMP = 520; // ms a mark takes to rise and settle as a ripple passes
+
+/** One line when the label fits, otherwise the two lines of the most even width. */
+function labelLines(label, { maxWidth, size }) {
+  const width = (line) => textWidth(line, size, LABEL_WEIGHT);
+  if (width(label) <= maxWidth) return [label];
+  const words = label.split(/\s+/);
+  let best = null;
+  for (let cut = 1; cut < words.length; cut++) {
+    const pair = [words.slice(0, cut).join(' '), words.slice(cut).join(' ')];
+    const widest = Math.max(...pair.map(width));
+    if (!best || widest < best.widest) best = { pair, widest };
+  }
+  return (best ? best.pair : [label]).map((line) => fitText(line, { maxWidth, size, weight: LABEL_WEIGHT }));
 }
 
 export function renderStack(theme, { groups }) {
-  const items = groups.flatMap((group, groupIndex) => group.items.map((item) => ({ ...item, groupIndex })));
-  const tonesFor = (groupIndex) => (groupIndex === 0 ? theme.iconAccent : theme.iconNeutral);
-  const cardWidth = (WIDTH - 2 * SIDE - (COLUMNS - 1) * GAP) / COLUMNS;
-  const rows = Math.ceil(items.length / COLUMNS);
-  const legendBaseline = HEADER_HEIGHT + 28;
-  const gridTop = HEADER_HEIGHT + 44;
-  const height = gridTop + rows * CARD_HEIGHT + (rows - 1) * GAP + SIDE;
+  // Lay the groups out from the header down: a caption line, then the rows.
+  let cursor = HEADER_HEIGHT;
+  let count = 0;
+  const blocks = groups.map((group) => {
+    const size = SIZES[group.size] ?? SIZES.regular;
+    const cell = (WIDTH - 2 * SIDE) / size.columns;
+    const board = markExtent(size.pitch);
+    const labels = group.items.map((item) => labelLines(item.name, { maxWidth: cell - LABEL_CLEARANCE, size: size.label }));
+    const rowHeight = board + LABEL_GAP + Math.max(1, ...labels.map((lines) => lines.length)) * size.leading;
+    const rows = Math.ceil(group.items.length / size.columns);
+    const captionBaseline = cursor + CAPTION.above;
+    const top = captionBaseline + CAPTION.below;
+    cursor = top + rows * rowHeight + Math.max(0, rows - 1) * ROW_GAP;
+    const items = group.items.map((item, index) => ({
+      ...item,
+      index: count + index,
+      lines: labels[index],
+      x: SIDE + cell * ((index % size.columns) + 0.5),
+      y: top + Math.floor(index / size.columns) * (rowHeight + ROW_GAP) + board / 2,
+    }));
+    count += items.length;
+    return { group, size, board, captionBaseline, items };
+  });
+  const height = cursor + BOTTOM;
 
-  // Legend: one swatch per group, with the number of cards it covers.
-  let legendX = SIDE;
-  const legend = groups
-    .map((group, groupIndex) => {
+  const captions = blocks
+    .map(({ group, captionBaseline }) => {
+      const total = String(group.items.length);
       const label =
-        `<tspan fill="${theme.ink}" font-weight="500">${esc(group.name)}</tspan>` +
-        `<tspan dx="7" fill="${theme.faint}">${group.items.length}</tspan>`;
-      const markup =
-        square(legendX, legendBaseline - 9.5, 10, tonesFor(groupIndex).main) +
-        text(label, { x: legendX + 17, y: legendBaseline, size: 12, fill: theme.muted });
-      legendX += 17 + textWidth(group.name, 12, 500) + 7 + textWidth(String(group.items.length), 12) + 28;
-      return markup;
+        `<tspan fill="${theme.ink}" font-weight="600">${esc(group.name)}</tspan>` +
+        `<tspan dx="8" fill="${theme.faint}">${total}</tspan>`;
+      const ruleLeft = SIDE + textWidth(group.name, CAPTION.size, 600) + 8 + textWidth(total, CAPTION.size) + 14;
+      const ruleY = n(Math.round(captionBaseline - 4) + 0.5);
+      return (
+        text(label, { x: SIDE, y: captionBaseline, size: CAPTION.size, fill: theme.muted }) +
+        `<line x1="${n(ruleLeft)}" y1="${ruleY}" x2="${WIDTH - SIDE}" y2="${ruleY}" stroke="${theme.rule}"/>`
+      );
     })
     .join('');
 
-  const cards = items
-    .map((item, index) =>
-      iconCard(theme, {
-        x: SIDE + (index % COLUMNS) * (cardWidth + GAP),
-        y: gridTop + Math.floor(index / COLUMNS) * (CARD_HEIGHT + GAP),
-        width: cardWidth,
-        height: CARD_HEIGHT,
-        iconName: item.icon,
-        label: item.name,
-        tones: tonesFor(item.groupIndex),
-        fill: theme.card,
-        iconClass: 'i',
-        iconStyle: `animation-delay:${150 + index * 45}ms`,
-      }),
-    )
+  // Every item sits in a group of its own with the board's center at (0, 0),
+  // so the mark scales about its own middle with no origin to state.
+  const start = typed(COMMAND);
+  let css = '';
+  const grid = blocks
+    .map(({ size, board, items }) => {
+      const labelTop = board / 2 + LABEL_GAP + size.label * 0.82;
+      const marks = items
+        .map((item) => {
+          const parts = markParts(theme, item.icon, { pitch: size.pitch, fallback: item.name });
+          const delay = RIPPLES[0] + Math.round(((item.x / WIDTH) * RIPPLE_TRAVEL.across + (item.y / height) * RIPPLE_TRAVEL.down) / 10) * 10;
+          css += turn(`k${item.index}`, CYCLE, {
+            show: start + item.index * MARK_EVERY,
+            enter: 420,
+            hide: CLEAR + item.index * 8,
+            exit: 180,
+            off: 'opacity:0;transform:scale(.4)',
+            on: 'opacity:1;transform:none',
+            ease: 'cubic-bezier(.2,.8,.3,1.3)',
+          });
+          return (
+            `<g transform="translate(${n(item.x)} ${n(item.y)})">` +
+            parts.board +
+            `<g class="k${item.index}">` +
+            `<g class="rp" style="animation-delay:${delay}ms">${parts.lit}</g>` +
+            item.lines
+              .map((line, row) => `<text y="${n(labelTop + row * size.leading)}" fill="${theme.ink}">${esc(line)}</text>`)
+              .join('') +
+            '</g></g>'
+          );
+        })
+        .join('');
+      return `<g font-size="${size.label}" font-weight="${LABEL_WEIGHT}" text-anchor="middle">${marks}</g>`;
+    })
     .join('');
 
-  const css = '.i{animation:i .45s cubic-bezier(.2,.8,.3,1.2) both}@keyframes i{from{opacity:0;transform:scale(.4)}}';
+  // The ripple: one bump per pass, each mark starting a little after its
+  // neighbors up and to the left. It rests between passes.
+  const second = RIPPLES[1] - RIPPLES[0];
+  css +=
+    `.rp{animation:rp ${CYCLE}ms ease-in-out infinite}` +
+    `@keyframes rp{0%,${share(BUMP, CYCLE)},${share(second, CYCLE)},${share(second + BUMP, CYCLE)},to{transform:none}` +
+    `${share(BUMP * 0.4, CYCLE)},${share(second + BUMP * 0.4, CYCLE)}{transform:scale(1.14)}}`;
 
-  const body =
-    panel(theme, { w: WIDTH, h: height }) +
-    header(theme, { w: WIDTH, title: 'stack', command: 'ls ~/stack | wc -l', output: items.length }) +
-    legend +
-    cards;
+  const head = header(theme, {
+    w: WIDTH,
+    title: 'stack',
+    command: COMMAND,
+    output: count,
+    cycle: CYCLE,
+    outputTurn: { show: start + count * MARK_EVERY + 120, enter: 320, hide: CLEAR, exit: 160 },
+  });
+
+  const body = panel(theme, { w: WIDTH, h: height }) + head.body + captions + `<g ${SQUARES}>${grid}</g>`;
 
   return svgDocument({
     width: WIDTH,
     height,
-    title: `Stack: ${items.length} technologies`,
+    title: `Stack: ${count} technologies`,
     desc: groups.map((group) => `${group.name}: ${group.items.map((item) => item.name).join(', ')}.`).join(' '),
-    css,
+    css: head.css + css,
+    defs: boardDef(theme),
     body,
   });
 }

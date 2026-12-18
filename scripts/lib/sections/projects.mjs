@@ -1,13 +1,22 @@
 // projects.svg: repository cards in two columns, laid out like the pinned
 // cards on a GitHub profile (name, visibility pill, description, language).
+//
+// On a loop: the command is typed, then every card is filled in turn, its
+// name first and its description and language a beat later; the list holds
+// and is cleared. The empty cards never leave.
 
 import { WIDTH } from '../theme.mjs';
-import { HEADER_HEIGHT, esc, fitText, formatCount, header, n, panel, svgDocument, text, textWidth, wrapText } from '../svg.mjs';
+import { HEADER_HEIGHT, esc, fitText, formatCount, header, n, panel, svgDocument, text, textWidth, turn, typed, wrapText } from '../svg.mjs';
 
 const SIDE = 20;
 const GAP = 14;
 const CARD_WIDTH = (WIDTH - 2 * SIDE - GAP) / 2;
 const CARD_HEIGHT = 116;
+
+const COMMAND = 'gh repo list --pinned';
+const CYCLE = 18000;
+const CLEAR = CYCLE - 1300;
+const CARD_EVERY = 380; // ms between cards
 
 // Octicons (MIT), 16px grid.
 const ICON_REPO =
@@ -20,7 +29,7 @@ const ICON_FORK =
 const octicon = (d, x, y, fill, scale = 1) =>
   `<path transform="translate(${n(x)} ${n(y)})${scale === 1 ? '' : ` scale(${scale})`}" d="${d}" fill="${fill}"/>`;
 
-function card(theme, project, x, y) {
+function card(theme, project, x, y, index) {
   const pillLabel = project.visibility;
   const pillWidth = Math.round(textWidth(pillLabel, 11.5, 500) + 16);
   const nameMax = CARD_WIDTH - 40 - 8 - pillWidth - 16;
@@ -58,6 +67,7 @@ function card(theme, project, x, y) {
 
   return (
     `<rect x="${n(x + 0.5)}" y="${n(y + 0.5)}" width="${n(CARD_WIDTH - 1)}" height="${CARD_HEIGHT - 1}" rx="8" fill="${theme.card}" stroke="${theme.line}"/>` +
+    `<g class="a${index}">` +
     octicon(ICON_REPO, x + 16, y + 17, theme.muted) +
     text(esc(name), { x: x + 40, y: y + 30, size: 14, weight: 600, fill: theme.accentInk, attrs: `textLength="${nameWidth}"` }) +
     `<rect x="${n(pillX + 0.5)}" y="${n(y + 15.5)}" width="${pillWidth - 1}" height="20" rx="10" stroke="${theme.line}"/>` +
@@ -69,10 +79,13 @@ function card(theme, project, x, y) {
       fill: theme.muted,
       anchor: 'middle',
     }) +
+    '</g>' +
+    `<g class="b${index}">` +
     description
-      .map((line, index) => text(esc(line), { x: x + 16, y: y + 57 + index * 18, size: 12.5, fill: theme.muted }))
+      .map((line, row) => text(esc(line), { x: x + 16, y: y + 57 + row * 18, size: 12.5, fill: theme.muted }))
       .join('') +
-    meta
+    meta +
+    '</g>'
   );
 }
 
@@ -83,14 +96,27 @@ export function renderProjects(theme, { projects }) {
 
   const cards = projects
     .map((project, index) =>
-      card(theme, project, SIDE + (index % 2) * (CARD_WIDTH + GAP), top + Math.floor(index / 2) * (CARD_HEIGHT + GAP)),
+      card(theme, project, SIDE + (index % 2) * (CARD_WIDTH + GAP), top + Math.floor(index / 2) * (CARD_HEIGHT + GAP), index),
     )
     .join('');
 
-  const body =
-    panel(theme, { w: WIDTH, h: height }) +
-    header(theme, { w: WIDTH, title: 'projects', command: 'gh repo list --pinned' }) +
-    cards;
+  const head = header(theme, { w: WIDTH, title: 'projects', command: COMMAND, cycle: CYCLE });
+  const start = typed(COMMAND);
+  const rise = { off: 'opacity:0;transform:translateY(5px)', on: 'opacity:1;transform:none' };
+  const css =
+    head.css +
+    projects
+      .map((_, index) => {
+        const show = start + index * CARD_EVERY;
+        const hide = CLEAR + index * 70;
+        return (
+          turn(`a${index}`, CYCLE, { show, enter: 320, hide, exit: 170, ...rise }) +
+          turn(`b${index}`, CYCLE, { show: show + 170, enter: 380, hide: hide + 40, exit: 170, ...rise })
+        );
+      })
+      .join('');
+
+  const body = panel(theme, { w: WIDTH, h: height }) + head.body + cards;
 
   return svgDocument({
     width: WIDTH,
@@ -102,6 +128,7 @@ export function renderProjects(theme, { projects }) {
           `${project.name} (${project.visibility}${project.language ? `, ${project.language.name}` : ''}): ${project.description || 'No description yet.'}`,
       )
       .join(' '),
+    css,
     body,
   });
 }

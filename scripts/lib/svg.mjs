@@ -159,37 +159,83 @@ export function panel(theme, { x = 0, y = 0, w, h }) {
   return `<rect x="${n(x + 0.5)}" y="${n(y + 0.5)}" width="${n(w - 1)}" height="${n(h - 1)}" rx="10" fill="${theme.canvas}" stroke="${theme.line}"/>`;
 }
 
+// ---------------------------------------------------------------------------
+// Motion
+// ---------------------------------------------------------------------------
+// Every card replays one story on a loop, like a terminal under `watch`: its
+// command is typed, the output builds, holds, and is cleared for the next run.
+// Times are milliseconds from the start of the card's cycle. Without animation
+// (no CSS, or reduced motion) every part rests in its finished state.
+
+/** A moment in a cycle as a keyframe percentage. */
+export const share = (ms, cycle) => `${n((ms / cycle) * 100)}%`;
+
+/**
+ * CSS for a part that takes its turn in a card's cycle: out until `show`,
+ * settled `enter` ms later, leaving at `hide`, gone `exit` ms after that and
+ * out for the rest of the cycle. `off` and `on` are the two states as CSS
+ * declarations. Parts are addressed by class, one rule per moment.
+ */
+export function turn(name, cycle, { show, hide, enter = 300, exit = 200, off = 'opacity:0', on = 'opacity:1', ease = 'cubic-bezier(.2,.7,.2,1)' }) {
+  const start = show > 0 ? `0%,${share(show, cycle)}` : '0%';
+  const end = hide + exit < cycle ? `${share(hide + exit, cycle)},to` : 'to';
+  return (
+    `.${name}{animation:${name} ${cycle}ms linear infinite}` +
+    `@keyframes ${name}{${start}{${off};animation-timing-function:${ease}}` +
+    `${share(show + enter, cycle)},${share(hide, cycle)}{${on}}${end}{${off}}}`
+  );
+}
+
+const TYPING = { start: 200, perKey: 30, longest: 780, settle: 140 };
+const typingTime = (command) => Math.min(command.length * TYPING.perKey, TYPING.longest);
+
+/** When a header has finished typing its command and the output may begin, in ms. */
+export const typed = (command) => TYPING.start + typingTime(command) + TYPING.settle;
+
 export const HEADER_HEIGHT = 40;
 
 /**
  * Terminal-style header strip: an accent square and the section name on the
- * left, the shell command that "produced" the section on the right, and an
+ * left, the shell command that "produces" the section on the right, and an
  * optional output pill after the command.
+ *
+ * With a `cycle`, the command is typed at the start of every cycle: a
+ * canvas-colored curtain uncovers it one key at a time, led by a cursor
+ * block, and the pill takes the turn described by `outputTurn`. `key` keeps
+ * the class names apart when one SVG holds two headers. Returns the markup
+ * and the CSS that animates it.
  */
-export function header(theme, { x = 0, y = 0, w, title, command, output }) {
+export function header(theme, { x = 0, y = 0, w, title, command, output, cycle = 0, outputTurn = null, key = '' }) {
   const parts = [
     square(x + 20, y + 15, 10, theme.accent),
     text(esc(title), { x: x + 38, y: y + 24.5, size: 13, weight: 600, fill: theme.ink, mono: true }),
   ];
+  let css = '';
   let right = x + w - 20;
   if (output !== undefined && output !== null) {
     const label = String(output);
     const pillWidth = Math.round(monoWidth(label, 11) + 14);
+    const animated = cycle && outputTurn;
     parts.push(
-      `<rect x="${n(right - pillWidth)}" y="${n(y + 11)}" width="${pillWidth}" height="18" rx="9" fill="${theme.card}" stroke="${theme.line}"/>`,
-      text(esc(label), {
-        x: right - pillWidth / 2,
-        y: y + 24,
-        size: 11,
-        weight: 600,
-        fill: theme.ink,
-        anchor: 'middle',
-        mono: true,
-      }),
+      `<g${animated ? ` class="ho${key}"` : ''}>` +
+        `<rect x="${n(right - pillWidth)}" y="${n(y + 11)}" width="${pillWidth}" height="18" rx="9" fill="${theme.card}" stroke="${theme.line}"/>` +
+        text(esc(label), {
+          x: right - pillWidth / 2,
+          y: y + 24,
+          size: 11,
+          weight: 600,
+          fill: theme.ink,
+          anchor: 'middle',
+          mono: true,
+        }) +
+        '</g>',
     );
+    if (animated) css += turn(`ho${key}`, cycle, outputTurn);
     right -= pillWidth + 8;
   }
   if (command) {
+    // textLength pins the line to the width the layout assumes, so the curtain
+    // and the cursor stay on the letters whichever monospace font is installed.
     parts.push(
       text(`<tspan fill="${theme.faint}">$ </tspan>${esc(command)}`, {
         x: right,
@@ -198,13 +244,32 @@ export function header(theme, { x = 0, y = 0, w, title, command, output }) {
         fill: theme.muted,
         anchor: 'end',
         mono: true,
+        attrs: `textLength="${n(monoWidth(`$ ${command}`, 12))}"`,
       }),
     );
+    if (cycle) {
+      const width = monoWidth(command, 12);
+      const left = right - width;
+      const from = share(TYPING.start, cycle);
+      const done = TYPING.start + typingTime(command);
+      const steps = `animation-timing-function:steps(${command.length},end)`;
+      parts.push(
+        `<rect class="hc${key}" style="transform-origin:${n(right + 1)}px 0" x="${n(left - 1)}" y="${n(y + 11)}" width="${n(width + 2)}" height="19" fill="${theme.canvas}" opacity="0"/>`,
+        `<rect class="hk${key}" x="${n(left)}" y="${n(y + 13.5)}" width="6.5" height="14" rx="1.5" fill="${theme.accent}" opacity="0"/>`,
+      );
+      css +=
+        `.hc${key}{animation:hc${key} ${cycle}ms linear infinite}` +
+        `@keyframes hc${key}{0%,${from}{opacity:1;transform:scaleX(1);${steps}}${share(done, cycle)},to{opacity:1;transform:scaleX(0)}}` +
+        `.hk${key}{animation:hk${key} ${cycle}ms linear infinite}` +
+        `@keyframes hk${key}{0%,${from}{opacity:1;transform:translateX(0);${steps}}` +
+        `${share(done, cycle)},${share(done + 240, cycle)}{opacity:1;transform:translateX(${n(width)}px)}` +
+        `${share(done + 280, cycle)},to{opacity:0;transform:translateX(${n(width)}px)}}`;
+    }
   }
   parts.push(
     `<line x1="${n(x + 1)}" y1="${n(y + HEADER_HEIGHT + 0.5)}" x2="${n(x + w - 1)}" y2="${n(y + HEADER_HEIGHT + 0.5)}" stroke="${theme.rule}"/>`,
   );
-  return parts.join('');
+  return { body: parts.join(''), css };
 }
 
 const REDUCED_MOTION = '@media (prefers-reduced-motion:reduce){*{animation:none!important}}';

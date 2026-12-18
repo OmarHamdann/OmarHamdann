@@ -21,7 +21,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/dark/stack.svg">
     <source media="(prefers-color-scheme: light)" srcset="assets/light/stack.svg">
-    <img src="assets/dark/stack.svg" width="100%" alt="Stack. AI &amp; Data: Agentic AI, RAG Pipelines, LLMs, Neo4j / Graph DB, Vector DBs &amp; Embeddings, MCP &amp; Tool Use, Python, OpenCV. Full Stack &amp; Cloud: TypeScript, React, Next.js, Node.js, Bun, GraphQL, PostgreSQL, Docker, Tailwind CSS, GitHub Actions.">
+    <img src="assets/dark/stack.svg" width="100%" alt="Stack. AI &amp; Data: Agentic AI, RAG Pipelines, LLMs, Neo4j / Graph DB, Vector DBs &amp; Embeddings, MCP &amp; Tool Use, Python, OpenCV. Full Stack &amp; Cloud: TypeScript, JavaScript, React, Next.js, Node.js, NestJS, Express, Bun, GraphQL, Socket.io, Redux, React Query, React Router, Tailwind CSS, Sass, Bootstrap, HTML, CSS, D3.js, Vite, PostgreSQL, MySQL, MongoDB, Redis, SQL Server, C#, ASP.NET Core, Java, ColdFusion, Passport, Flutter, Dart, jQuery, Pug, Figma, Adobe XD, Docker, GitHub Actions, Git, GitHub, Linux, Ubuntu, Bash, Postman, Heroku, VS Code, ESLint, Prettier, Mocha, Chai.">
   </picture>
 </p>
 
@@ -29,7 +29,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/dark/stats-and-langs.svg">
     <source media="(prefers-color-scheme: light)" srcset="assets/light/stats-and-langs.svg">
-    <img src="assets/dark/stats-and-langs.svg" width="100%" alt="GitHub stats: 4,580 commits, 451 pull requests, 1 issue, 24 stars, 37 public repos. Top languages: JavaScript 35%, TypeScript 16%, HTML 14%, Swift 9%, ColdFusion 8%, Other 18%.">
+    <img src="assets/dark/stats-and-langs.svg" width="100%" alt="GitHub stats: 4,439 commits, 451 pull requests, 1 issue, 24 stars, 36 public repos. Top languages: JavaScript 37%, TypeScript 18%, HTML 15%, Swift 10%, CSS 8%, Other 12%.">
   </picture>
 </p>
 
@@ -37,7 +37,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/dark/streak.svg">
     <source media="(prefers-color-scheme: light)" srcset="assets/light/streak.svg">
-    <img src="assets/dark/streak.svg" width="100%" alt="2,165 contributions in the last year, 4,755 in total. Current streak: 13 days. Longest streak: 541 days.">
+    <img src="assets/dark/streak.svg" width="100%" alt="2,165 contributions in the last year, 4,613 in total. Current streak: 13 days. Longest streak: 191 days.">
   </picture>
 </p>
 
