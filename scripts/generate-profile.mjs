@@ -10,7 +10,7 @@
 // or GITHUB_TOKEN, or from the GitHub CLI (`gh auth login`) on your machine.
 // When GitHub rejects GH_STATS_TOKEN, the run carries on with the next token.
 
-import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -22,7 +22,7 @@ import { fullName, selectProjects } from './lib/projects.mjs';
 import { mergeReadme, renderReadmeBlock } from './lib/readme.mjs';
 import { renderAbout } from './lib/sections/about.mjs';
 import { renderFooter, renderLinkCard } from './lib/sections/footer.mjs';
-import { HERO_ROWS, renderHero } from './lib/sections/hero.mjs';
+import { PORTRAIT_SIZE, renderHero } from './lib/sections/hero.mjs';
 import { renderProjects } from './lib/sections/projects.mjs';
 import { renderStack } from './lib/sections/stack.mjs';
 import { renderStatsAndLanguages } from './lib/sections/stats.mjs';
@@ -39,18 +39,30 @@ async function loadMosaic() {
     file = await readFile(path.join(ROOT, AVATAR));
   } catch {
     console.log(`No ${AVATAR} found, using the built-in portrait.`);
-    return fallbackMosaic(HERO_ROWS);
+    return fallbackMosaic(PORTRAIT_SIZE);
   }
   try {
-    return mosaicFromImage(decodePng(file), HERO_ROWS);
+    return mosaicFromImage(decodePng(file), PORTRAIT_SIZE);
   } catch (error) {
     console.warn(`Could not use ${AVATAR} (${error.message}), using the built-in portrait.`);
-    return fallbackMosaic(HERO_ROWS);
+    return fallbackMosaic(PORTRAIT_SIZE);
+  }
+}
+
+/** The DevCard settings, or null when the card is switched off or its file is missing. */
+async function loadDevcard() {
+  if (!config.devcard) return null;
+  try {
+    await access(path.join(ROOT, config.devcard.file));
+    return config.devcard;
+  } catch {
+    console.log(`No ${config.devcard.file} found, the README leaves the DevCard out.`);
+    return null;
   }
 }
 
 /** Renders every output file into memory: relative path -> content. */
-function renderAll({ profile, mosaic, readme }) {
+function renderAll({ profile, mosaic, readme, devcard }) {
   const projects = selectProjects({
     login: profile.login,
     settings: config.projects,
@@ -83,7 +95,7 @@ function renderAll({ profile, mosaic, readme }) {
       put(`link-${link.id}.svg`, renderLinkCard(theme, { link, index, count: config.links.length }));
     });
   }
-  outputs.set('README.md', mergeReadme(readme, renderReadmeBlock({ config, profile, projects })));
+  outputs.set('README.md', mergeReadme(readme, renderReadmeBlock({ config, profile, projects, devcard })));
   return { outputs, projects };
 }
 
@@ -148,15 +160,16 @@ async function fetchWithFallback(tokens) {
 }
 
 async function main() {
-  const [profile, mosaic, readme] = await Promise.all([
+  const [profile, mosaic, readme, devcard] = await Promise.all([
     fetchWithFallback(resolveTokens()),
     loadMosaic(),
     readFile(path.join(ROOT, 'README.md'), 'utf8').catch(() => null),
+    loadDevcard(),
   ]);
 
   // Render everything before touching the disk: a failure above or here
   // leaves the previous, working files in place.
-  const { outputs, projects } = renderAll({ profile, mosaic, readme });
+  const { outputs, projects } = renderAll({ profile, mosaic, readme, devcard });
   const changed = await writeChanged(outputs);
   const removed = await removeStaleLinkCards(outputs);
 

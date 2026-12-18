@@ -23,14 +23,14 @@ export default {
       body: 'Leading enterprise-scale Next.js / TypeScript platforms, monorepo architectures, real-time async workflows, and hardware integrations',
     },
     {
-      ref: 'feat(edu)',
-      title: 'B.Sc. in Computer Science & Certifications',
-      body: 'Computer Science degree (3.8 GPA, Excellent), University of Helsinki Full Stack Open (15 ECTS credits), and Anthropic Academy certifications',
-    },
-    {
-      ref: 'init(lead)',
+      ref: 'feat(lead)',
       title: 'Frontend Team Lead & Core Architect',
       body: 'Built core enterprise logistics platforms from scratch and led frontend engineering teams (3.5+ years)',
+    },
+    {
+      ref: 'init(edu)',
+      title: 'B.Sc. in Computer Science & Certifications',
+      body: 'Computer Science degree (3.8 GPA, Excellent), University of Helsinki Full Stack Open (15 ECTS credits), and Anthropic Academy certifications',
     },
   ],
 
@@ -112,5 +112,14 @@ export default {
   ],
 
   // footer.svg: the three lines the status bar plays.
+  // The DevCard is drawn and refreshed by its own workflow
+  // (.github/workflows/main.yml). The README shows that file as it is, linked
+  // to the profile it describes. Set this to null to leave the card out.
+  devcard: {
+    file: 'devcard.svg',
+    url: 'https://app.daily.dev/omarhamdann',
+    width: 250,
+  },
+
   footer: ['git push origin main', 'Writing objects: 100%, done.', 'Everything up-to-date'],
 };

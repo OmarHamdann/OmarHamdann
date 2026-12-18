@@ -1,6 +1,7 @@
 // hero.svg: one continuous board of small tiles. The avatar mosaic lights the
-// left of the board, the name is spelled in the same tiles on the right, and
-// a status line under the board carries the role, focus and location.
+// left of the board, drawn several times finer than the board so the picture
+// keeps its detail; the name is spelled in board tiles on the right, and a
+// status line under the board carries the role, focus and location.
 
 import { WIDTH } from '../theme.mjs';
 import { esc, n, panel, prng, squaresPath, svgDocument, text, textWidth } from '../svg.mjs';
@@ -12,7 +13,20 @@ const TILE = 5.8;
 const RADIUS = 1.3;
 const GAP = PITCH - TILE;
 const COLS = Math.floor((WIDTH - 2 * PAD + GAP) / PITCH);
-export const HERO_ROWS = 34; // the avatar mosaic is HERO_ROWS x HERO_ROWS tiles
+const HERO_ROWS = 34;
+
+// The portrait fills a HERO_ROWS x HERO_ROWS block of the board, and every
+// board tile in it holds SPLIT x SPLIT small tiles: that is what lets an eye
+// or a wood grain survive at this size. The small tiles are 2px squares with
+// the board's corner proportions; a block of them is slightly wider than the
+// board tile underneath, and FINE.shift centers it there.
+const SPLIT = 3;
+export const PORTRAIT_SIZE = HERO_ROWS * SPLIT; // small tiles per side of the avatar mosaic
+const FINE = { pitch: PITCH / SPLIT, tile: 2, radius: 0.5 };
+FINE.shift = (TILE - ((SPLIT - 1) * FINE.pitch + FINE.tile)) / 2;
+// Small-tile positions snap to a tenth of a pixel, which keeps the path data
+// short without a visible change in spacing.
+const snapFine = (value) => Math.round(value * 10) / 10;
 
 const PORTRAIT_COL = 2;
 const NAME_MARGIN = 3; // empty columns right of the name
@@ -25,22 +39,45 @@ function nameLines(name) {
   return words.length > 2 ? [words[0], words.slice(1).join(' ')] : words;
 }
 
+/** A soft halo behind lit tiles; the blur scales with the size of the tiles. */
+function glowFilter(id, blur) {
+  return (
+    `<filter id="${id}" x="-5%" y="-10%" width="110%" height="120%" color-interpolation-filters="sRGB">` +
+    `<feGaussianBlur stdDeviation="${n(blur)}" result="blur"/>` +
+    '<feColorMatrix in="blur" type="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 .55 0" result="halo"/>' +
+    '<feMerge><feMergeNode in="halo"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
+  );
+}
+
 export function renderHero(theme, { name, role, focus, location, mosaic }) {
   const random = prng(0x5eed);
+  const snap = (delay) => Math.round(delay / STEP) * STEP;
   const lit = new Map(); // "col,row" -> { col, row, level, delay }
   const light = (col, row, level, delay) => {
-    lit.set(`${col},${row}`, { col, row, level, delay: Math.round(delay / STEP) * STEP });
+    lit.set(`${col},${row}`, { col, row, level, delay: snap(delay) });
   };
 
-  // Portrait: tiles appear from the center of the face outwards.
-  const portraitRow = Math.floor((HERO_ROWS - mosaic.size) / 2);
+  // Portrait: small tiles appear from the center of the picture outwards. It
+  // has its own random stream so a new avatar leaves the rest of the board alone.
+  const sparkle = prng(0xa7a7);
+  const portraitRow = Math.floor((HERO_ROWS - mosaic.size / SPLIT) / 2);
   const center = (mosaic.size - 1) / 2;
+  const portrait = new Map(); // "level|delay" -> { level, delay, cells }
+  const underPortrait = new Set(); // board tiles the portrait covers
   for (let y = 0; y < mosaic.size; y++) {
     for (let x = 0; x < mosaic.size; x++) {
       const rank = mosaic.rank[y * mosaic.size + x];
       if (!rank) continue;
+      const level = mosaic.scale === 'brightness' ? theme.mosaicLevels[rank] : rank;
       const distance = Math.hypot(x - center, y - center) / (mosaic.size * 0.71);
-      light(PORTRAIT_COL + x, portraitRow + y, theme.mosaicLevels[rank], 80 + distance * 900 + random() * 160);
+      const delay = snap(80 + distance * 900 + sparkle() * 160);
+      const key = `${level}|${delay}`;
+      if (!portrait.has(key)) portrait.set(key, { level, delay, cells: [] });
+      portrait.get(key).cells.push([
+        snapFine(PORTRAIT_COL * PITCH + FINE.shift + x * FINE.pitch),
+        snapFine(portraitRow * PITCH + FINE.shift + y * FINE.pitch),
+      ]);
+      underPortrait.add(`${PORTRAIT_COL + Math.floor(x / SPLIT)},${portraitRow + Math.floor(y / SPLIT)}`);
     }
   }
 
@@ -49,7 +86,7 @@ export function renderHero(theme, { name, role, focus, location, mosaic }) {
   // tiles so the letters read as mosaic rather than flat fill.
   const lines = nameLines(name);
   const widest = Math.max(...lines.map(pixelTextWidth));
-  const available = COLS - (PORTRAIT_COL + mosaic.size + 3) - NAME_MARGIN;
+  const available = COLS - (PORTRAIT_COL + HERO_ROWS + 3) - NAME_MARGIN;
   const scale = widest * 2 <= available ? 2 : 1;
   const nameCols = widest * scale;
   const nameRows = lines.length * GLYPH_HEIGHT * scale + (lines.length - 1) * LINE_GAP;
@@ -77,7 +114,10 @@ export function renderHero(theme, { name, role, focus, location, mosaic }) {
       if (random() >= 0.014) continue;
       let clear = true;
       for (let dy = -2; dy <= 2 && clear; dy++) {
-        for (let dx = -2; dx <= 2 && clear; dx++) clear = !lit.has(`${col + dx},${row + dy}`);
+        for (let dx = -2; dx <= 2 && clear; dx++) {
+          const key = `${col + dx},${row + dy}`;
+          clear = !lit.has(key) && !underPortrait.has(key);
+        }
       }
       if (clear) ambient.push([col * PITCH, row * PITCH]);
     }
@@ -92,19 +132,22 @@ export function renderHero(theme, { name, role, focus, location, mosaic }) {
     if (!groups.has(key)) groups.set(key, { level, delay, cells: [] });
     groups.get(key).cells.push([col * PITCH, row * PITCH]);
   }
-  const litMarkup = [1, 2, 3, 4]
-    .map((level) => {
-      const paths = [...groups.values()]
-        .filter((group) => group.level === level)
-        .sort((a, b) => a.delay - b.delay)
-        .map(
-          (group) =>
-            `<path class="b" style="animation-delay:${group.delay}ms" d="${squaresPath(group.cells, TILE, RADIUS)}"/>`,
-        )
-        .join('');
-      return paths ? `<g fill="${theme.cells[level]}" stroke="${theme.cells[level]}">${paths}</g>` : '';
-    })
-    .join('');
+  const tilesMarkup = (tileGroups, size, radius) =>
+    [1, 2, 3, 4]
+      .map((level) => {
+        const paths = [...tileGroups.values()]
+          .filter((group) => group.level === level)
+          .sort((a, b) => a.delay - b.delay)
+          .map(
+            (group) =>
+              `<path class="b" style="animation-delay:${group.delay}ms" d="${squaresPath(group.cells, size, radius)}"/>`,
+          )
+          .join('');
+        return paths ? `<g fill="${theme.cells[level]}" stroke="${theme.cells[level]}">${paths}</g>` : '';
+      })
+      .join('');
+  const litMarkup = tilesMarkup(groups, TILE, RADIUS);
+  const portraitMarkup = tilesMarkup(portrait, FINE.tile, FINE.radius);
 
   const boardWidth = COLS * PITCH - GAP;
   const boardHeight = HERO_ROWS * PITCH - GAP;
@@ -150,12 +193,7 @@ export function renderHero(theme, { name, role, focus, location, mosaic }) {
   const defs =
     `<pattern id="grid" width="${PITCH}" height="${PITCH}" patternUnits="userSpaceOnUse">` +
     `<rect width="${TILE}" height="${TILE}" rx="${RADIUS}" fill="${theme.cells[0]}"/></pattern>` +
-    (theme.glow
-      ? '<filter id="glow" x="-5%" y="-10%" width="110%" height="120%" color-interpolation-filters="sRGB">' +
-        '<feGaussianBlur stdDeviation="2.6" result="blur"/>' +
-        '<feColorMatrix in="blur" type="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 .55 0" result="halo"/>' +
-        '<feMerge><feMergeNode in="halo"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
-      : '');
+    (theme.glow ? glowFilter('glow', 2.6) + glowFilter('glow-fine', 0.9) : '');
 
   const body =
     panel(theme, { w: WIDTH, h: height }) +
@@ -167,6 +205,7 @@ export function renderHero(theme, { name, role, focus, location, mosaic }) {
       : '') +
     `<g${theme.glow ? ' filter="url(#glow)"' : ''}>${litMarkup}</g>` +
     '</g>' +
+    `<g stroke-width="${n(2 * FINE.radius)}" stroke-linejoin="round"${theme.glow ? ' filter="url(#glow-fine)"' : ''}>${portraitMarkup}</g>` +
     twinkles
       .map(
         ([x, y], index) =>

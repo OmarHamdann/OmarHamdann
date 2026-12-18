@@ -17,9 +17,10 @@ export const THEMES = {
     accent: '#ff3b3b',
     accentInk: '#ff6b6b',
     cells: ['#161b22', '#571325', '#9f1239', '#e11d48', '#ff3b3b'],
-    // Avatar brightness rank (1 dark .. 4 bright) to contribution level. On a
-    // dark canvas bright parts of the photo glow; on a light canvas the dark
-    // parts carry the ink, so both modes show a positive image.
+    // For avatars ranked by brightness (photos, cut-outs): rank 1 dark .. 4
+    // bright to contribution level. On a dark canvas the bright parts glow; on
+    // a light canvas the dark parts carry the ink, so both modes show a
+    // positive image. Avatars ranked by contrast do not use this table.
     mosaicLevels: [0, 1, 2, 3, 4],
     meter: '#e11d48',
     iconAccent: { dim: '#9f1239', main: '#ff3b3b', hi: '#ffd0d0' },

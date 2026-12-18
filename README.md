@@ -13,7 +13,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/dark/about.svg">
     <source media="(prefers-color-scheme: light)" srcset="assets/light/about.svg">
-    <img src="assets/dark/about.svg" width="100%" alt="About, as a commit log, newest first: Full Stack &amp; AI Engineer; Senior Frontend &amp; Systems Engineer; B.Sc. in Computer Science &amp; Certifications; Frontend Team Lead &amp; Core Architect.">
+    <img src="assets/dark/about.svg" width="100%" alt="About, as a commit log, newest first: Full Stack &amp; AI Engineer; Senior Frontend &amp; Systems Engineer; Frontend Team Lead &amp; Core Architect; B.Sc. in Computer Science &amp; Certifications.">
   </picture>
 </p>
 
@@ -48,6 +48,12 @@
       <source media="(prefers-color-scheme: light)" srcset="assets/light/projects.svg">
       <img src="assets/dark/projects.svg" width="100%" alt="Projects: VanishCam, mouse_jiggler, GraphQL-NestJS, figma-json-to-i18n-json.">
     </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://app.daily.dev/omarhamdann">
+    <img src="devcard.svg" width="250" alt="DevCard: Omar Hamdan's reading activity and favorite topics.">
   </a>
 </p>
 

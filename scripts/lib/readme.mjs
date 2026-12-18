@@ -43,6 +43,11 @@ function linkRow(links) {
   return `<p align="center">${cards}</p>`;
 }
 
+/** The DevCard: an image another workflow maintains, shown as it is. */
+const devcardBlock = (devcard, alt) =>
+  `<p align="center">\n  <a href="${esc(devcard.url)}">\n` +
+  `    <img src="${esc(devcard.file)}" width="${devcard.width}" alt="${esc(alt)}">\n  </a>\n</p>`;
+
 const counted = (value, unit) => `${formatCount(value)} ${unit}${value === 1 ? '' : 's'}`;
 
 /**
@@ -64,11 +69,12 @@ function altTexts({ config, profile, projects }) {
       `${counted(calendar.total, 'contribution')} in the last year, ${formatCount(streak.total)} in total. ` +
       `Current streak: ${counted(streak.current.days, 'day')}. Longest streak: ${counted(streak.longest.days, 'day')}.`,
     projects: `Projects: ${projects.map((project) => project.name).join(', ')}.`,
+    devcard: `DevCard: ${config.name}'s reading activity and favorite topics.`,
     footer: `Terminal: $ ${config.footer[0]}. ${config.footer.slice(1).join(' ')}.`,
   };
 }
 
-export function renderReadmeBlock({ config, profile, projects }) {
+export function renderReadmeBlock({ config, profile, projects, devcard = null }) {
   const { username, links } = config;
   const alt = altTexts({ config, profile, projects });
   return [
@@ -86,6 +92,7 @@ export function renderReadmeBlock({ config, profile, projects }) {
     section('streak.svg', alt.streak),
     '',
     section('projects.svg', alt.projects, `https://github.com/${username}?tab=repositories`),
+    ...(devcard ? ['', devcardBlock(devcard, alt.devcard)] : []),
     ...(links.length ? ['', linkRow(links)] : []),
     '',
     section('footer.svg', alt.footer),
