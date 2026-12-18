@@ -1,0 +1,54 @@
+name: Update profile README
+
+on:
+  schedule:
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-readme
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      # The generator has no dependencies and runs on the Node.js that ships
+      # with the runner (it needs version 20 or newer).
+      - name: Regenerate the SVGs and README
+        env:
+          # The built-in token reads public data. To count private activity
+          # too, add a personal access token as the GH_STATS_TOKEN secret;
+          # when the secret is missing this value is empty and is ignored.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_STATS_TOKEN: ${{ secrets.GH_STATS_TOKEN }}
+        run: node scripts/generate-profile.mjs
+
+      # The generator only rewrites files whose content changed, so on a day
+      # without new activity there is nothing to stage and no commit is made.
+      - name: Commit when something changed
+        run: |
+          git add README.md assets
+          if git diff --cached --quiet; then
+            echo "Stats are unchanged, nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: refresh profile stats"
+          # Another workflow may push to main in the same minute: rebase and retry.
+          for attempt in 1 2 3; do
+            if git push; then
+              exit 0
+            fi
+            git pull --rebase
+          done
+          echo "Could not push after 3 attempts."
+          exit 1

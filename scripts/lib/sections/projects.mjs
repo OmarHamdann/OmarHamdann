@@ -1,0 +1,107 @@
+// projects.svg: repository cards in two columns, laid out like the pinned
+// cards on a GitHub profile (name, visibility pill, description, language).
+
+import { WIDTH } from '../theme.mjs';
+import { HEADER_HEIGHT, esc, fitText, formatCount, header, n, panel, svgDocument, text, textWidth, wrapText } from '../svg.mjs';
+
+const SIDE = 20;
+const GAP = 14;
+const CARD_WIDTH = (WIDTH - 2 * SIDE - GAP) / 2;
+const CARD_HEIGHT = 116;
+
+// Octicons (MIT), 16px grid.
+const ICON_REPO =
+  'M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25h3.5a.25.25 0 0 1 .25.25v3.25a.25.25 0 0 1-.4.2l-1.45-1.087a.249.249 0 0 0-.3 0L5.4 15.7a.25.25 0 0 1-.4-.2Z';
+const ICON_STAR =
+  'M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Zm0 2.445L6.615 5.5a.75.75 0 0 1-.564.41l-3.097.45 2.24 2.184a.75.75 0 0 1 .216.664l-.528 3.084 2.769-1.456a.75.75 0 0 1 .698 0l2.77 1.456-.53-3.084a.75.75 0 0 1 .216-.664l2.24-2.183-3.096-.45a.75.75 0 0 1-.564-.41L8 2.694Z';
+const ICON_FORK =
+  'M5 5.372v.878c0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75v-.878a2.25 2.25 0 1 1 1.5 0v.878a2.25 2.25 0 0 1-2.25 2.25h-1.5v2.128a2.251 2.251 0 1 1-1.5 0V8.5h-1.5A2.25 2.25 0 0 1 3.5 6.25v-.878a2.25 2.25 0 1 1 1.5 0ZM5 3.25a.75.75 0 1 0-1.5 0 .75.75 0 0 0 1.5 0Zm6.75.75a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Zm-3 8.75a.75.75 0 1 0-1.5 0 .75.75 0 0 0 1.5 0Z';
+
+const octicon = (d, x, y, fill, scale = 1) =>
+  `<path transform="translate(${n(x)} ${n(y)})${scale === 1 ? '' : ` scale(${scale})`}" d="${d}" fill="${fill}"/>`;
+
+function card(theme, project, x, y) {
+  const pillLabel = project.visibility;
+  const pillWidth = Math.round(textWidth(pillLabel, 11.5, 500) + 16);
+  const nameMax = CARD_WIDTH - 40 - 8 - pillWidth - 16;
+  const name = fitText(project.name, { maxWidth: nameMax, size: 14, weight: 600 });
+  // textLength pins the name to this width in every font, so the pill always
+  // sits the same distance after it.
+  const nameWidth = Math.round(textWidth(name, 14, 600));
+  const pillX = x + 40 + nameWidth + 8;
+
+  const description = wrapText(project.description || 'No description yet.', {
+    maxWidth: CARD_WIDTH - 32,
+    size: 12.5,
+    maxLines: 2,
+  });
+
+  // Meta row: language, then stars and forks when there are any.
+  const baseline = y + CARD_HEIGHT - 17;
+  let cursor = x + 16;
+  let meta = '';
+  if (project.language) {
+    meta +=
+      `<circle cx="${n(cursor + 6)}" cy="${n(baseline - 4)}" r="6" fill="${project.language.color ?? theme.otherSwatch}"/>` +
+      text(esc(project.language.name), { x: cursor + 18, y: baseline, size: 12, fill: theme.muted });
+    cursor += 18 + textWidth(project.language.name, 12) + 18;
+  }
+  for (const [icon, count] of [
+    [ICON_STAR, project.stars],
+    [ICON_FORK, project.forks],
+  ]) {
+    if (!count) continue;
+    const label = formatCount(count);
+    meta += octicon(icon, cursor, baseline - 11.5, theme.muted, 0.875) + text(label, { x: cursor + 18, y: baseline, size: 12, fill: theme.muted });
+    cursor += 18 + textWidth(label, 12) + 16;
+  }
+
+  return (
+    `<rect x="${n(x + 0.5)}" y="${n(y + 0.5)}" width="${n(CARD_WIDTH - 1)}" height="${CARD_HEIGHT - 1}" rx="8" fill="${theme.card}" stroke="${theme.line}"/>` +
+    octicon(ICON_REPO, x + 16, y + 17, theme.muted) +
+    text(esc(name), { x: x + 40, y: y + 30, size: 14, weight: 600, fill: theme.accentInk, attrs: `textLength="${nameWidth}"` }) +
+    `<rect x="${n(pillX + 0.5)}" y="${n(y + 15.5)}" width="${pillWidth - 1}" height="20" rx="10" stroke="${theme.line}"/>` +
+    text(esc(pillLabel), {
+      x: pillX + pillWidth / 2,
+      y: y + 29.5,
+      size: 11.5,
+      weight: 500,
+      fill: theme.muted,
+      anchor: 'middle',
+    }) +
+    description
+      .map((line, index) => text(esc(line), { x: x + 16, y: y + 57 + index * 18, size: 12.5, fill: theme.muted }))
+      .join('') +
+    meta
+  );
+}
+
+export function renderProjects(theme, { projects }) {
+  const rows = Math.max(1, Math.ceil(projects.length / 2));
+  const top = HEADER_HEIGHT + SIDE;
+  const height = top + rows * CARD_HEIGHT + (rows - 1) * GAP + SIDE;
+
+  const cards = projects
+    .map((project, index) =>
+      card(theme, project, SIDE + (index % 2) * (CARD_WIDTH + GAP), top + Math.floor(index / 2) * (CARD_HEIGHT + GAP)),
+    )
+    .join('');
+
+  const body =
+    panel(theme, { w: WIDTH, h: height }) +
+    header(theme, { w: WIDTH, title: 'projects', command: 'gh repo list --pinned' }) +
+    cards;
+
+  return svgDocument({
+    width: WIDTH,
+    height,
+    title: 'Projects',
+    desc: projects
+      .map(
+        (project) =>
+          `${project.name} (${project.visibility}${project.language ? `, ${project.language.name}` : ''}): ${project.description || 'No description yet.'}`,
+      )
+      .join(' '),
+    body,
+  });
+}
