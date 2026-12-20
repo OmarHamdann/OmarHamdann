@@ -47,7 +47,7 @@
     <source media="(prefers-color-scheme: light) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: light) and (min-width: 921px)" srcset="assets/light/streak.svg">
     <source media="(prefers-color-scheme: dark)" srcset="assets/dark/phone/streak.svg">
     <source media="(prefers-color-scheme: light)" srcset="assets/light/phone/streak.svg">
-    <img src="assets/dark/streak.svg" width="100%" alt="2,178 contributions in the last year, 4,626 in total. Current streak: 1 day. Longest streak: 191 days.">
+    <img src="assets/dark/streak.svg" width="100%" alt="2,168 contributions in the last year, 4,626 in total. Current streak: 1 day. Longest streak: 191 days.">
   </picture>
 </p>
 
