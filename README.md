@@ -57,7 +57,7 @@
     <source media="(prefers-color-scheme: light) and (min-width: 641px) and (max-width: 767px), (prefers-color-scheme: light) and (min-width: 921px)" srcset="assets/light/years-and-weekdays.svg">
     <source media="(prefers-color-scheme: dark)" srcset="assets/dark/phone/years-and-weekdays.svg">
     <source media="(prefers-color-scheme: light)" srcset="assets/light/phone/years-and-weekdays.svg">
-    <img src="assets/dark/years-and-weekdays.svg" width="100%" alt="Contributions per year: 2021: 200, 2022: 1,493, 2023: 258, 2024: 297, 2025: 219, 2026: 1,724 (2026 so far). By day of the week since 2021: Sunday 753, Monday 693, Tuesday 701, Wednesday 731, Thursday 626, Friday 295, Saturday 392. Busiest: Sunday.">
+    <img src="assets/dark/years-and-weekdays.svg" width="100%" alt="Contributions per year: 2021: 200, 2022: 1,493, 2023: 258, 2024: 297, 2025: 219, 2026: 1,724, 2027: 0 (2027 so far). By day of the week since 2021: Sunday 753, Monday 693, Tuesday 701, Wednesday 731, Thursday 626, Friday 295, Saturday 392. Busiest: Sunday.">
   </picture>
 </p>
 
